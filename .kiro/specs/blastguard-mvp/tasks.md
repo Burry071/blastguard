@@ -1,0 +1,235 @@
+# Implementation Plan
+
+Every task is done only when `npm run typecheck` passes at the repo root with 0 errors and the touched workspace's tests pass (`.kiro/steering/architecture.md`, section 5). Tasks marked `*` are test-only tasks.
+
+- [ ] 1. Backend contracts, limits, and test tooling
+  - Add `vitest` and `fast-check` as `backend/` devDependencies, a `test` script (`vitest run`), and a root `test` script that runs workspace tests with `--if-present`
+  - Create `backend/src/contracts.ts` with every schema from the design's Data Models section and `RULESET_VERSION`
+  - Expose the contracts through `exports["./contracts"]` in `backend/package.json`
+  - Create `backend/src/limits.ts` with the design's limits table
+  - Create `backend/src/pr-url.ts`: parse `https://github.com/{owner}/{repo}/pull/{number}` (optional `/files` or `/commits`, query and fragment stripped) into `{ owner, repo, number }` using GitHub's name rules
+  - _Requirements: 1.1, 1.2, 1.11, 3.1, C6_
+
+- [ ]* 1.1 Property and unit tests for PR URL parsing
+  - Property 7: generated valid URLs round-trip; strings outside the grammar (other hosts, `http:`, missing number, path traversal, encoded slashes) are rejected
+  - _Requirements: 1.1, 1.2_
+
+- [ ] 2. Confidence gate and deterministic verdict
+  - [ ] 2.1 Implement `backend/src/pipeline/gate.ts`
+    - Keep only HIGH or CRITICAL candidates with a non-empty `file`, `line >= 1`, and a non-empty `fix.instruction`
+    - Return `noiseFiltered` and sort by severity, category, file, line, then rule ID
+    - Cap at 50 findings and set `limits.truncated` when the cap applies
+    - _Requirements: 1.8, C3_
+  - [ ] 2.2 Implement `backend/src/pipeline/verdict.ts`
+    - `decide(findings)` returns `BLOCK`, `REVIEW`, or `PASS`
+    - `deterministicSummary(kpis, findings)` builds the fixed-template summary
+    - Add the deterministic finding ID helper (SHA-256 of rule ID, file, line, and discriminator)
+    - _Requirements: 1.10, C1, C4_
+  - [ ]* 2.3 Property tests for the gate and verdict
+    - Property 2 (gate soundness and conservation) and Property 3 (verdict)
+    - _Requirements: 1.8, C3_
+
+- [ ] 3. AST engine (`backend/src/ast/`)
+  - [ ] 3.1 Parse modules
+    - Add `@typescript/typescript6` as a `backend/` dependency
+    - Implement `indexImports` with `ts.preProcessFile` and `parseModule` with `ts.createSourceFile`
+    - Extract imports, exports (declaration line ranges, function arity, `export *`), and calls (callee binding, line, argument count, spread)
+    - _Requirements: 1.4, 1.5_
+  - [ ] 3.2 Resolve imports and compute the blast radius
+    - Implement `resolve.ts` with the fixed probe order from the design
+    - Implement `graph.ts` with forward and reverse edges and BFS to depth 3, sorted by depth then path, listing at most 200 impacted files plus the total count
+    - _Requirements: 1.4_
+  - [ ] 3.3 Implement the AST rules
+    - `AST_IMPORT_OF_DELETED_MODULE`, `AST_MISSING_EXPORT`, `AST_CALL_ARITY_MISMATCH`, and `AST_WIDE_BLAST_RADIUS` exactly as specified in the design's rule table, each with a rule fix and one-line evidence
+    - _Requirements: 1.5, C3_
+  - [ ] 3.4 Export `analyzeAst({ files, changes })` from `backend/src/ast/index.ts`
+    - Pure: no I/O, clock, or randomness
+    - _Requirements: 1.4, 1.5, C1, C4_
+  - [ ]* 3.5 Fixture and property tests for the AST engine
+    - One positive, one negative, and one outside-changed-lines fixture per rule under `backend/test/fixtures/ast/`
+    - Property 1 (determinism under file-order shuffles) and Property 5 (blast radius depth and uniqueness)
+    - _Requirements: 1.4, 1.5, C4_
+
+- [ ] 4. Cost and security engine (`backend/src/cost/`)
+  - [ ] 4.1 Create `pricing.ts`
+    - `PRICES_AS_OF`, region `us-east-1`, a source URL per entry, and monthly cost = hourly x 730
+    - Cover NAT gateway, ALB/NLB, EKS control plane, DynamoDB provisioned RCU/WCU, and the common EC2 and RDS instance classes
+    - _Requirements: 1.7_
+  - [ ] 4.2 Implement `cdk.ts`
+    - Resolve `new X(scope, id, props)` through the file's `aws-cdk-lib` imports
+    - Extract literal props and known enum-style accesses; everything else is unknown
+    - _Requirements: 1.6_
+  - [ ] 4.3 Implement `terraform.ts`
+    - HCL block scanner for `resource` blocks: strings, heredocs, comments, nested blocks, literal `count`
+    - _Requirements: 1.6_
+  - [ ] 4.4 Implement `rules.ts`
+    - All `COST_*` and `SEC_*` rules from the design's rule table
+    - Match head and base resources by (kind, logical ID) to compute per-resource deltas
+    - Severity by delta (CRITICAL at $100/month or more, HIGH at $20/month or more)
+    - Attribute each finding to the PR's changed lines and drop findings outside them
+    - _Requirements: 1.6, 1.7, C3_
+  - [ ] 4.5 Export `analyzeCost({ changedIacFiles })` from `backend/src/cost/index.ts`
+    - Returns `candidates` and `estMonthlyDeltaUsd`; pure
+    - _Requirements: 1.6, 1.7, C1, C4_
+  - [ ]* 4.6 Fixture and property tests for the cost engine
+    - CDK and Terraform fixtures per rule under `backend/test/fixtures/cost/`
+    - Property 1 (determinism) and Property 8 (zero delta for identical head and base; total equals the sum of deltas)
+    - _Requirements: 1.6, 1.7, C4_
+
+- [ ] 5. Checkpoint
+  - Run `npm run typecheck` and `npm test -w backend`; fix every failure before continuing
+  - _Requirements: C1, C3, C4_
+
+- [ ] 6. GitHub layer (`backend/src/github/`)
+  - [ ] 6.1 Implement `patch.ts`
+    - Unified diff to the set of added or modified head-side line numbers; a missing patch means the whole file changed
+    - _Requirements: 1.6_
+  - [ ] 6.2 Implement `tarball.ts`
+    - Gunzip plus a ustar/pax/GNU-long-name reader that strips the archive prefix and applies the extension and directory filters
+    - Keep changed files first, then other files in archive order up to the limits, and report truncation
+    - Hold entries in memory only
+    - _Requirements: 1.4, 1.13_
+  - [ ] 6.3 Implement `client.ts`
+    - `getPullRequest`, `listChangedFiles` (paginated), `getFileAtRef` (raw, at most 50 base IaC files), and `downloadSources`
+    - Timeouts and error mapping to `PR_NOT_FOUND`, `GITHUB_RATE_LIMITED`, and `GITHUB_UNAVAILABLE`
+    - Requests go only to `api.github.com` and its `codeload.github.com` redirect
+    - _Requirements: 1.3, 1.4, 1.6, C6_
+  - [ ] 6.4 Implement `signature.ts`
+    - `verifySignature(rawBody, header, secret)`: HMAC-SHA256 with the `sha256=` prefix and a constant-time compare
+    - _Requirements: 2.1, 2.2_
+  - [ ]* 6.5 Tests for the GitHub layer
+    - Patch parser cases, a tar fixture with pax long paths, client error mapping with a stubbed `fetch`, and Property 6 (signature)
+    - _Requirements: 1.3, 1.13, 2.1, 2.2_
+
+- [ ] 7. Bedrock summarizer (`backend/src/bedrock/summarize.ts`)
+  - [ ] 7.1 Implement `buildPayload` and the Converse call
+    - `buildPayload` emits only the allowed fields
+    - Add `@aws-sdk/client-bedrock-runtime` as a `backend/` devDependency (the Lambda runtime provides it)
+    - Call `ConverseCommand` with `temperature: 0`, bounded `maxTokens`, an 8-second timeout, and `BEDROCK_MODEL_ID`
+    - _Requirements: 1.9, C2_
+  - [ ] 7.2 Validate and merge the reply
+    - Parse and validate the reply with `BedrockReviewSchema`
+    - `mergeReview` merges fixes for known finding IDs only
+    - Fall back to `deterministicSummary` with `verdict.source = "deterministic"` on any failure
+    - _Requirements: 1.9, 1.10, C1_
+  - [ ]* 7.3 Property tests for the summarizer
+    - Property 4: merge preserves facts, and the payload has no fields beyond the allowed set
+    - Fallback tests for timeout, invalid JSON, and schema mismatch
+    - _Requirements: 1.9, 1.10, C1, C2_
+
+- [ ] 8. Persistence (`backend/src/store/scans.ts`)
+  - Add `@aws-sdk/client-dynamodb` and `@aws-sdk/lib-dynamodb` as `backend/` devDependencies
+  - Implement `get`, a conditional `put` that returns the existing item on conflict, `recentPublic(20)` via `Query` on `gsi1`, and `markReviewPosted` (conditional update of `reviewHeadSha`)
+  - Write the sparse `gsi1pk` only for public repositories and set the 90-day TTL `expiresAt`
+  - Parse stored results with `ScanResultSchema`
+  - Provide an in-memory fake that implements the same interface for tests
+  - _Requirements: 1.11, 1.12, 2.8, 2.9, 3.1, 3.2_
+
+- [ ] 9. Scan pipeline and runtime config
+  - [ ] 9.1 Implement `backend/src/config.ts`
+    - Zod-parsed environment variables and a lazy, per-container cached SSM SecureString loader
+    - Secrets are never logged
+    - _Requirements: 2.1, C5, C6_
+  - [ ] 9.2 Implement `backend/src/pipeline/run-scan.ts`
+    - Fetch, cache check (PR, head SHA, ruleset version), AST, cost, gate, KPIs, verdict, Bedrock only when gated findings exist, then store
+    - Honor `allowPrivate` and the time budget (`SCAN_TIMEOUT`)
+    - _Requirements: 1.3–1.13, 2.8, C1–C4_
+  - [ ]* 9.3 Tests for `runScan` with injected fakes
+    - Cache hit skips GitHub sources and Bedrock; Bedrock failure falls back; private repos are refused unless `allowPrivate`; truncation is reported; identical inputs give identical findings and KPIs
+    - _Requirements: 1.3, 1.10, 1.12, 1.13, C4_
+
+- [ ] 10. HTTP handlers for analyze and history
+  - [ ] 10.1 Implement `backend/src/handlers/analyze-pr.ts`
+    - 4 KB body cap and Zod validation, `ALLOWED_OWNERS`, and the error codes from the design's error table
+    - `runScan(source = "api", allowPrivate = false)`
+    - _Requirements: 1.1, 1.2, 1.3, 1.11, C6_
+  - [ ] 10.2 Implement `backend/src/handlers/history.ts`
+    - Returns `{ scans }` from `recentPublic(20)` with `Cache-Control: no-store`, including the empty case
+    - _Requirements: 3.1, 3.2, 3.3, 3.4_
+  - [ ]* 10.3 Handler tests with API Gateway v2 event fixtures
+    - Status codes, error envelopes, and response bodies validated against the contracts
+    - _Requirements: 1.1, 1.2, 1.3, 3.1, 3.3, 3.4_
+
+- [ ] 11. Webhook bot
+  - [ ] 11.1 Implement `backend/src/github/comments.ts`
+    - Render the marker comment (verdict, 4 KPIs, findings table, summary, dashboard link)
+    - Upsert it by marker (exactly one BlastGuard comment per PR)
+    - Post one suggestion review per head SHA for findings on added lines that carry a `replacement`
+    - _Requirements: 2.6, 2.7_
+  - [ ] 11.2 Implement `backend/src/handlers/webhook.ts`
+    - Raw-body decode and signature check (401 on failure), JSON content type only, and `ping` answered with 200
+    - Async-invoke the worker for the 4 qualifying actions on non-draft PRs (202) and answer anything else with `{ status: "ignored" }`
+    - Add `@aws-sdk/client-lambda` as a `backend/` devDependency
+    - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
+  - [ ] 11.3 Implement `backend/src/handlers/comment-worker.ts`
+    - `runScan(source = "webhook", allowPrivate = true)`, then upsert the comment and post the suggestion review
+    - _Requirements: 2.6, 2.7, 2.8, 2.9_
+  - [ ]* 11.4 Webhook tests
+    - Valid and invalid signatures, event and action filtering, comment create-versus-update, and no duplicate review for the same head SHA
+    - _Requirements: 2.1–2.9_
+
+- [ ] 12. Checkpoint
+  - Run `npm run typecheck` and `npm test -w backend`; fix every failure before continuing
+  - _Requirements: 1, 2, 3_
+
+- [ ] 13. Infrastructure (`infra/`)
+  - [ ] 13.1 Create `infra/lib/backend-function.ts`
+    - `NodejsFunction` defaults: ARM64, `NODEJS_24_X`, CommonJS bundle, SDK v3 external, 2-week log retention
+    - Entry paths point at `backend/src/handlers/*.ts`
+    - Add the `esbuild` devDependency the bundler needs
+    - _Requirements: C5_
+  - [ ] 13.2 Add the data and compute resources
+    - Scans table (`PAY_PER_REQUEST`, `gsi1`, TTL, `RETAIN`) and the 4 functions with the design's memory and timeout values
+    - Least-privilege IAM: SSM parameters, Bedrock inference profile, table and index, worker invoke
+    - CDK context parameters `bedrockModelId`, `githubTokenParam`, `webhookSecretParam`, and `allowedOwners`
+    - _Requirements: 1.9, 1.11, 2.1, 2.4, 3.2, C5, C6_
+  - [ ] 13.3 Add the HTTP API
+    - Routes `POST /api/analyze-pr`, `POST /api/webhook`, and `GET /api/history`, with stage throttling (rate 5, burst 10)
+    - _Requirements: 1.1, 2.1, 3.1, C6_
+  - [ ] 13.4 Add web hosting
+    - Private S3 bucket with CloudFront and OAC: default behavior with `SECURITY_HEADERS`, and an `/api/*` behavior to the HTTP API with caching disabled
+    - `BucketDeployment` of `web/dist` with invalidation, and a clear synth error if `web/dist` is missing
+    - Outputs: dashboard URL, webhook URL, table name
+    - _Requirements: 4.1, C5_
+  - [ ]* 13.5 CDK assertion tests in `infra/test/`
+    - Add `vitest` to `infra/` devDependencies and a `test` script
+    - Assert ARM64 and Node.js 24.x on the 4 BlastGuard functions, `PAY_PER_REQUEST`, the 3 routes, the bucket blocking public access, OAC, and the `/api/*` behavior
+    - Free Tier guard: no VPC, NAT gateway, EC2 instance, or RDS resource in the template
+    - _Requirements: C5_
+
+- [ ] 14. Dashboard (`web/`)
+  - [ ] 14.1 Create the data helpers
+    - `src/api.ts` (relative `/api/*`, `import type` from `@blastguard/backend/contracts`, typed errors) and `src/format.ts` (USD, counts, timestamps)
+    - `src/samples.ts` with 2 real public PRs, one TypeScript blast-radius case and one CDK or Terraform cost case, each verified to scan within the limits
+    - The Vite dev proxy for `/api` through `BLASTGUARD_API_URL`
+    - _Requirements: 4.1, 4.4_
+  - [ ] 14.2 Build the layout shell
+    - `Bezel`, `TopBar`, and `CommandBar`: input, `Scan` disabled with a visible reason while a scan runs, Enter to submit, 2 sample chips that fill the input and start a scan, then the scanned PR, verdict badge, and summary after a scan
+    - _Requirements: 4.2, 4.3, 4.4, 4.5_
+  - [ ] 14.3 Build `KpiStrip`
+    - 4 double-bezel cards in the specified order, `grid-cols-2 md:grid-cols-4`, mono `tabular-nums` values, semantic colors, and `—` before the first scan
+    - _Requirements: 4.2, 4.5_
+  - [ ] 14.4 Build the tabs and finding panels
+    - Underline `Tabs` with ARIA roles and arrow keys
+    - `BlastRadiusPanel` (changed files, impacted files with depth, AST findings)
+    - `CostSecurityPanel` (monthly delta, `Copy fix`) and `FindingRow`
+    - _Requirements: 4.6, 4.7, 4.10_
+  - [ ] 14.5 Build `RecentScansPanel`
+    - Loads history on first open; selecting a scan displays it
+    - _Requirements: 4.8_
+  - [ ] 14.6 Wire app state in `App.tsx`
+    - `idle | scanning | done | error`, inline errors with code and message, and the previous result kept on failure
+    - _Requirements: 4.3, 4.9_
+  - [ ] 14.7 Verify the dashboard
+    - Manual check at 390px and 1440px: no horizontal scroll, layout order per `ui-system.md`, keyboard focus rings
+    - Source scan for banned classes (`purple`, `violet`, `indigo`, `fuchsia`, `gradient`)
+    - `npm run build -w web`
+    - _Requirements: 4.2, 4.10_
+
+- [ ] 15. Self-hosting guide
+  - Write `README.md`: prerequisites (Node 22.12+, AWS CDK bootstrap, Bedrock model access), creating the 2 SSM SecureString parameters, `npm run build -w web` then `npm run cdk -w infra -- deploy`, configuring the GitHub webhook (JSON content type, secret, pull request events), and the token scopes (Pull requests: read and write, Contents: read)
+  - _Requirements: 2.1, 4.1, C5_
+
+- [ ] 16. Final checkpoint
+  - Run `npm run typecheck`, `npm test`, `npm run build -w web`, and `npm run cdk -w infra -- synth`, all with 0 errors
+  - _Requirements: 1, 2, 3, 4_

@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Design tokens from .kiro/steering/ui-system.md. The default palette is
+   disabled so only these semantic colors exist as utilities. */
+@theme {
+  --color-*: initial;
+
+  --color-canvas: #09090b;
+  --color-surface: #111113;
+  --color-elevated: #18181b;
+  --color-hairline: rgba(255, 255, 255, 0.08);
+
+  --color-fg: #fafafa;
+  --color-fg-muted: #a1a1aa;
+  --color-fg-subtle: #71717a;
+
+  --color-critical: #ef4444;
+  --color-warning: #f59e0b;
+  --color-safe: #10b981;
+
+  --color-primary: #fafafa;
+  --color-primary-fg: #09090b;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-hairline);
+  }
+
+  html {
+    color-scheme: dark;
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}

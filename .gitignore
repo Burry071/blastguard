@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# AWS CDK synth output (cdk.context.json is intentionally committed)
+cdk.out/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and test output
+*.log
+coverage/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# .kiro/ (steering, specs, hooks) must always be committed for Kiroween.
+# This negation also overrides any global gitignore that excludes it.
+!.kiro/

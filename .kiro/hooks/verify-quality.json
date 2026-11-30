@@ -1,0 +1,27 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Typecheck on TypeScript save",
+      "description": "Runs the root typecheck across infra, backend, and web after the agent saves a .ts or .tsx file.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "npm run typecheck"
+      },
+      "timeout": 120
+    },
+    {
+      "name": "Block .env writes",
+      "description": "Blocks built-in write tools from writing dotenv files (.env, .env.*). The PreToolUse matcher selects tools, so the path check runs in the guard script. Secrets belong in SSM Parameter Store.",
+      "trigger": "PreToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/scripts/block-env-writes.mjs"
+      },
+      "timeout": 10
+    }
+  ]
+}
