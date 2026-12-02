@@ -1,15 +1,15 @@
 /**
- * Runtime configuration: environment variables parsed with Zod, and SSM `SecureString` secrets loaded
- * lazily and cached for the life of the container.
+ * Runtime configuration: environment variables parsed with Zod, and the `Secret` wrapper for values that must
+ * never be logged. Nothing here imports an AWS SDK client, so any function can read its configuration without
+ * loading services it does not use. The SSM loader is in secrets.ts.
  *
  * Secrets (architecture.md, section 4): the GitHub token and the webhook secret live only in SSM. They are
  * read at run time, held in a `Secret` that prints as `[REDACTED]`, and never appear in an error message
  * or a log line.
  */
-import { GetParameterCommand } from "@aws-sdk/client-ssm";
 import { inspect } from "node:util";
 import { z } from "zod";
-import { DEFAULT_BEDROCK_MODEL_ID } from "./bedrock/summarize.js";
+import { DEFAULT_BEDROCK_MODEL_ID } from "./model.js";
 import { AppError } from "./errors.js";
 
 // ---- Secrets ---------------------------------------------------------------------------------------
@@ -59,6 +59,8 @@ const EnvSchema = z.object({
   BEDROCK_MODEL_ID: z.string().min(1).max(200).default(DEFAULT_BEDROCK_MODEL_ID),
   GITHUB_TOKEN_PARAM: ParameterName.default("/blastguard/github-token"),
   WEBHOOK_SECRET_PARAM: ParameterName.default("/blastguard/webhook-secret"),
+  /** Holds the dashboard URL (the CloudFront domain, which the functions cannot be given directly without a dependency cycle). */
+  DASHBOARD_URL_PARAM: ParameterName.default("/blastguard/dashboard-url"),
   /** Comma-separated owners the public API may scan. Empty or unset means any owner. */
   ALLOWED_OWNERS: z.string().max(4000).optional(),
   /** Time budget for one scan in milliseconds. The analyze function has 29 s, so the default leaves headroom. */
@@ -70,6 +72,7 @@ export interface Config {
   readonly bedrockModelId: string;
   readonly githubTokenParam: string;
   readonly webhookSecretParam: string;
+  readonly dashboardUrlParam: string;
   /** Lowercased. Empty means any owner. */
   readonly allowedOwners: readonly string[];
   readonly scanBudgetMs: number;
@@ -91,8 +94,37 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>> = p
     bedrockModelId: value.BEDROCK_MODEL_ID,
     githubTokenParam: value.GITHUB_TOKEN_PARAM,
     webhookSecretParam: value.WEBHOOK_SECRET_PARAM,
+    dashboardUrlParam: value.DASHBOARD_URL_PARAM,
     allowedOwners: ownerList(value.ALLOWED_OWNERS),
     scanBudgetMs: value.SCAN_BUDGET_MS,
+  };
+}
+
+const WebhookEnvSchema = z.object({
+  WEBHOOK_SECRET_PARAM: ParameterName.default("/blastguard/webhook-secret"),
+  /** Name of the comment-worker function the webhook invokes asynchronously. */
+  WORKER_FUNCTION_NAME: z.string().min(1).max(140),
+  ALLOWED_OWNERS: z.string().max(4000).optional(),
+});
+
+export interface WebhookConfig {
+  readonly webhookSecretParam: string;
+  readonly workerFunctionName: string;
+  /** Lowercased. Empty means any owner. */
+  readonly allowedOwners: readonly string[];
+}
+
+/** The webhook function needs no table and no model, so it has its own, smaller, configuration. */
+export function loadWebhookConfig(env: Readonly<Record<string, string | undefined>> = process.env): WebhookConfig {
+  const parsed = WebhookEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0] ?? "environment")))].sort();
+    throw new AppError("INTERNAL_ERROR", `Invalid configuration: ${names.join(", ")}`);
+  }
+  return {
+    webhookSecretParam: parsed.data.WEBHOOK_SECRET_PARAM,
+    workerFunctionName: parsed.data.WORKER_FUNCTION_NAME,
+    allowedOwners: ownerList(parsed.data.ALLOWED_OWNERS),
   };
 }
 
@@ -101,47 +133,21 @@ export function isOwnerAllowed(allowedOwners: readonly string[], owner: string):
   return allowedOwners.length === 0 || allowedOwners.includes(owner.toLowerCase());
 }
 
-// ---- SSM SecureString loader -----------------------------------------------------------------------------
-
+/** Looks up a secret by SSM parameter name. See `createSecretLoader` in secrets.ts. */
 export interface SecretLoader {
   /** The parameter's value, or `undefined` when the parameter does not exist. Cached after the first read. */
   get(name: string): Promise<Secret | undefined>;
 }
 
-/** The part of `SSMClient` the loader uses, so tests can pass a fake. */
-export interface ParameterReader {
-  send(command: GetParameterCommand): Promise<{ readonly Parameter?: { readonly Value?: string | undefined } | undefined }>;
+const HistoryEnvSchema = z.object({ TABLE_NAME: z.string().min(3).max(255) });
+
+export interface HistoryConfig {
+  readonly tableName: string;
 }
 
-/**
- * Reads SecureString parameters on first use and keeps them for the life of the container, so a warm Lambda
- * calls SSM once per parameter. A failed read is not cached, so the next request tries again. Concurrent
- * first reads share one request. A parameter that does not exist is cached as absent.
- */
-export function createSecretLoader(client: ParameterReader): SecretLoader {
-  const cache = new Map<string, Promise<Secret | undefined>>();
-
-  async function read(name: string): Promise<Secret | undefined> {
-    try {
-      const output = await client.send(new GetParameterCommand({ Name: name, WithDecryption: true }));
-      const value = output.Parameter?.Value;
-      return value === undefined || value === "" ? undefined : new Secret(value);
-    } catch (cause) {
-      if (cause instanceof Error && cause.name === "ParameterNotFound") return undefined;
-      // Name the parameter, never the value, and do not forward the SDK error: it can echo request details.
-      throw new AppError("INTERNAL_ERROR", `Could not read the SSM parameter ${name}.`);
-    }
-  }
-
-  return {
-    get(name) {
-      let pending = cache.get(name);
-      if (pending === undefined) {
-        pending = read(name);
-        cache.set(name, pending);
-        pending.catch(() => cache.delete(name));
-      }
-      return pending;
-    },
-  };
+/** The history function reads one table and needs nothing else. */
+export function loadHistoryConfig(env: Readonly<Record<string, string | undefined>> = process.env): HistoryConfig {
+  const parsed = HistoryEnvSchema.safeParse(env);
+  if (!parsed.success) throw new AppError("INTERNAL_ERROR", "Invalid configuration: TABLE_NAME");
+  return { tableName: parsed.data.TABLE_NAME };
 }

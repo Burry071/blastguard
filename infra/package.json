@@ -6,7 +6,8 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "cdk": "cdk"
+    "cdk": "cdk",
+    "test": "vitest run"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.278.0",
@@ -15,7 +16,9 @@
   "devDependencies": {
     "@types/node": "^24.19.4",
     "aws-cdk": "^2.1149.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
-    "typescript": "~7.0.2"
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
   }
 }

@@ -82,13 +82,22 @@ export function createFakeDynamo(options: FakeDynamoOptions = {}): FakeDynamo {
 
     if (command instanceof UpdateCommand) {
       const { Key, UpdateExpression, ConditionExpression, ExpressionAttributeValues } = command.input;
-      if (UpdateExpression !== "SET reviewHeadSha = :sha") throw new Error(`unexpected update: ${UpdateExpression}`);
-      if (ConditionExpression !== CONDITIONS.reviewable) throw new Error(`unexpected update condition: ${ConditionExpression}`);
       const key = keyOf(Key?.["pk"], Key?.["sk"]);
       const item = table.get(key);
-      if (item === undefined || item["reviewHeadSha"] !== undefined) throw conditionFailed();
-      table.set(key, { ...item, reviewHeadSha: ExpressionAttributeValues?.[":sha"] });
-      return {};
+      if (UpdateExpression === "SET reviewHeadSha = :sha") {
+        if (ConditionExpression !== CONDITIONS.reviewable) throw new Error(`unexpected update condition: ${ConditionExpression}`);
+        if (item === undefined || item["reviewHeadSha"] !== undefined) throw conditionFailed();
+        table.set(key, { ...item, reviewHeadSha: ExpressionAttributeValues?.[":sha"] });
+        return {};
+      }
+      if (UpdateExpression === "REMOVE reviewHeadSha") {
+        if (ConditionExpression !== CONDITIONS.reviewMarkedFor) throw new Error(`unexpected update condition: ${ConditionExpression}`);
+        if (item === undefined || item["reviewHeadSha"] !== ExpressionAttributeValues?.[":sha"]) throw conditionFailed();
+        const { reviewHeadSha: _removed, ...rest } = item;
+        table.set(key, rest);
+        return {};
+      }
+      throw new Error(`unexpected update: ${UpdateExpression}`);
     }
 
     if (command instanceof QueryCommand) {

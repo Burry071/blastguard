@@ -52,6 +52,14 @@ export function createMemoryScanStore(): MemoryScanStore {
       return true;
     },
 
+    async releaseReview(ref, headSha) {
+      const key = keyOf(partitionKey(ref), sortKey(headSha, RULESET_VERSION));
+      const item = table.get(key);
+      if (item === undefined || item.reviewHeadSha !== headSha) return;
+      const { reviewHeadSha: _released, ...rest } = item;
+      table.set(key, rest);
+    },
+
     items: () => [...table.values()],
     reviewHeadSha: (ref, headSha) => table.get(keyOf(partitionKey(ref), sortKey(headSha, RULESET_VERSION)))?.reviewHeadSha,
   };

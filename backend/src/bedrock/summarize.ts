@@ -14,10 +14,10 @@ import { ConverseCommand, type ConverseCommandOutput } from "@aws-sdk/client-bed
 import { z } from "zod";
 import { BedrockReviewSchema, type BedrockReview, type Finding, type Kpis, type PrRef, type Verdict } from "../contracts.js";
 import { LIMITS } from "../limits.js";
+import { DEFAULT_BEDROCK_MODEL_ID } from "../model.js";
 import { decide, deterministicSummary } from "../pipeline/verdict.js";
 
-/** An inference profile that works in any region the deployment uses; replace with any Converse text model. */
-export const DEFAULT_BEDROCK_MODEL_ID = "us.amazon.nova-2-lite-v1:0";
+export { DEFAULT_BEDROCK_MODEL_ID };
 /** The summary is at most 1,200 characters and each fix at most 500, so 4,096 tokens is ample for 50 findings. */
 export const BEDROCK_MAX_TOKENS = 4096;
 

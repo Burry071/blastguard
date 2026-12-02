@@ -3,7 +3,7 @@
  * is recorded so a test can assert what the pipeline did and did not ask for.
  */
 import type { PrRef } from "../../src/contracts.js";
-import type { ChangedFilesResult, GithubPort, PullRequestInfo } from "../../src/github/client.js";
+import { GithubHttpError, type ChangedFilesResult, type GithubClient, type GithubPort, type GithubWritePort, type IssueComment, type PullRequestInfo, type ReviewRequest } from "../../src/github/client.js";
 import type { TarballResult } from "../../src/github/tarball.js";
 import type { PrCoordinates } from "../../src/pr-url.js";
 import type { ChangedFile, SourceFile } from "../../src/snapshot.js";
@@ -94,4 +94,82 @@ export function fakeGithub(options: FakeGithubOptions): FakeGithub {
 /** A fake GitHub that serves a fixture PR: its head files, its changes, and its base files. */
 export function githubFromScenario(scenario: Scenario, over: Partial<FakeGithubOptions> = {}): FakeGithub {
   return fakeGithub({ files: scenario.headFiles, changes: scenario.changes, base: scenario.baseText, ...over });
+}
+
+// ---- Writes to the pull request ----------------------------------------------------------------------------
+
+export interface StoredComment extends IssueComment {
+  /** False for a comment another user posted: the bot may not edit it. */
+  readonly mine: boolean;
+}
+
+export interface FakeWriter extends GithubWritePort {
+  /** The pull request's comments, in order. */
+  readonly comments: StoredComment[];
+  /** Every review posted, in order. */
+  readonly reviews: ReviewRequest[];
+  /** Names of the write calls made, in order. */
+  readonly calls: string[];
+  /** Errors thrown by the next review post, one per call. */
+  readonly reviewFailures: Error[];
+  /** Errors thrown by the next comment write (create or update), one per call. */
+  readonly commentFailures: Error[];
+  /** Adds a comment from another user. */
+  addForeignComment(body: string): number;
+}
+
+export function fakeWriter(): FakeWriter {
+  const comments: StoredComment[] = [];
+  const reviews: ReviewRequest[] = [];
+  const calls: string[] = [];
+  const reviewFailures: Error[] = [];
+  const commentFailures: Error[] = [];
+  let nextId = 1000;
+
+  return {
+    comments,
+    reviews,
+    calls,
+    reviewFailures,
+    commentFailures,
+    addForeignComment(body) {
+      const id = nextId++;
+      comments.push({ id, body, mine: false });
+      return id;
+    },
+    async listIssueComments() {
+      calls.push("list");
+      return comments.map(({ id, body }) => ({ id, body }));
+    },
+    async createIssueComment(_ref, body) {
+      calls.push("create");
+      const failure = commentFailures.shift();
+      if (failure !== undefined) throw failure;
+      comments.push({ id: nextId++, body, mine: true });
+    },
+    async updateIssueComment(_ref, commentId, body) {
+      calls.push(`update:${commentId}`);
+      const failure = commentFailures.shift();
+      if (failure !== undefined) throw failure;
+      const index = comments.findIndex((comment) => comment.id === commentId);
+      const comment = comments[index];
+      // GitHub answers an edit of someone else's comment with 403, and a missing one with 404.
+      if (comment === undefined) throw new GithubHttpError("PR_NOT_FOUND", "The comment was not found.", 404);
+      if (!comment.mine) throw new GithubHttpError("PR_NOT_FOUND", "The comment is not accessible.", 403);
+      comments[index] = { ...comment, body };
+    },
+    async createReview(_ref, review) {
+      calls.push("review");
+      const failure = reviewFailures.shift();
+      if (failure !== undefined) throw failure;
+      reviews.push(review);
+    },
+  };
+}
+
+/** A fake GitHub that reads like `fakeGithub` and writes like `fakeWriter`. */
+export function fakeGithubClient(options: FakeGithubOptions): { github: GithubClient & { calls: FakeGithub["calls"] }; writer: FakeWriter } {
+  const read = fakeGithub(options);
+  const writer = fakeWriter();
+  return { github: { ...read, ...writer, calls: read.calls } as GithubClient & { calls: FakeGithub["calls"] }, writer };
 }

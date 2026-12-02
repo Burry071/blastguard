@@ -18,6 +18,7 @@ export function errorResponse(
   statusCode: number,
   code: string,
   message: string,
+  headers: Record<string, string> = {},
 ): APIGatewayProxyStructuredResultV2 {
-  return json(statusCode, { error: { code, message } });
+  return json(statusCode, { error: { code, message } }, headers);
 }

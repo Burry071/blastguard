@@ -46,6 +46,11 @@ export interface ScanStore {
    * so two concurrent workers cannot both post. False when it was already set, or when no scan is stored.
    */
   markReviewPosted(ref: PrCoordinates, headSha: string): Promise<boolean>;
+  /**
+   * Undoes `markReviewPosted` for a review that could not be posted, so a retry can post it. It only clears a
+   * mark made for this same head commit, and does nothing when there is none.
+   */
+  releaseReview(ref: PrCoordinates, headSha: string): Promise<void>;
 }
 
 export const PUBLIC_PARTITION = "PUBLIC";
@@ -56,6 +61,7 @@ export const MAX_HISTORY_PAGES = 10;
 export const CONDITIONS = {
   absent: "attribute_not_exists(pk)",
   reviewable: "attribute_exists(pk) AND attribute_not_exists(reviewHeadSha)",
+  reviewMarkedFor: "reviewHeadSha = :sha",
 } as const;
 
 export function partitionKey(ref: PrCoordinates): string {
@@ -195,6 +201,22 @@ export function createDynamoScanStore({ client, tableName }: DynamoScanStoreOpti
       } catch (cause) {
         if (isConditionalFailure(cause)) return false;
         throw cause;
+      }
+    },
+
+    async releaseReview(ref, headSha) {
+      try {
+        await client.send(
+          new UpdateCommand({
+            TableName: tableName,
+            Key: { pk: partitionKey(ref), sk: sortKey(headSha) },
+            UpdateExpression: "REMOVE reviewHeadSha",
+            ConditionExpression: CONDITIONS.reviewMarkedFor,
+            ExpressionAttributeValues: { ":sha": headSha },
+          }),
+        );
+      } catch (cause) {
+        if (!isConditionalFailure(cause)) throw cause;
       }
     },
   };

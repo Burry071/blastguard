@@ -2,7 +2,8 @@ import { format, inspect } from "node:util";
 import { GetParameterCommand } from "@aws-sdk/client-ssm";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_BEDROCK_MODEL_ID } from "../src/bedrock/summarize.js";
-import { Secret, createSecretLoader, isOwnerAllowed, loadConfig, type ParameterReader } from "../src/config.js";
+import { Secret, isOwnerAllowed, loadConfig } from "../src/config.js";
+import { createSecretLoader, type ParameterReader } from "../src/secrets.js";
 import { AppError } from "../src/errors.js";
 
 const ENV = { TABLE_NAME: "blastguard-scans" };
@@ -14,6 +15,7 @@ describe("loadConfig", () => {
       bedrockModelId: DEFAULT_BEDROCK_MODEL_ID,
       githubTokenParam: "/blastguard/github-token",
       webhookSecretParam: "/blastguard/webhook-secret",
+      dashboardUrlParam: "/blastguard/dashboard-url",
       allowedOwners: [],
       scanBudgetMs: 25_000,
     });
@@ -35,6 +37,7 @@ describe("loadConfig", () => {
       bedrockModelId: "amazon.nova-pro-v1:0",
       githubTokenParam: "/prod/gh",
       webhookSecretParam: "/prod/hook",
+      dashboardUrlParam: "/blastguard/dashboard-url",
       allowedOwners: ["acme", "octo-org"],
       scanBudgetMs: 100_000,
     });
