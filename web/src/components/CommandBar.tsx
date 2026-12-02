@@ -1,15 +1,16 @@
 /**
  * The command bar: the PR URL input and Scan (submit on Enter), the two recorded sample chips, then the
- * scanned PR, its verdict, and the executive summary. Scan is disabled only while a scan runs or the URL is not
- * a pull request URL, and the reason is always written under the input.
+ * scanned PR, its verdict, and the executive summary. Scan stays enabled, so the main action always reads as one;
+ * it is disabled only while a scan runs. Submitting an empty or malformed URL focuses the input and turns the
+ * line under it into the reason, in the critical color.
  */
-import type { FormEvent } from "react";
+import { useState, type FormEvent, type RefObject } from "react";
 import type { ScanResult } from "@blastguard/backend/contracts";
 import type { ApiError } from "../api.ts";
 import { formatTimestamp, prLabel, shortSha } from "../format.ts";
 import type { UrlCheck } from "../pr-url.ts";
 import type { Sample } from "../samples.ts";
-import { label, path, primaryButton, secondaryButton } from "../ui.ts";
+import { kbd, label, path, primaryButton, secondaryButton } from "../ui.ts";
 import { Tag, VerdictBadge } from "./Badges.tsx";
 import { Bezel } from "./Bezel.tsx";
 import { ExternalLink } from "./Icons.tsx";
@@ -29,6 +30,8 @@ export interface CommandBarProps {
   readonly error: ApiError | null;
   readonly current: Current | null;
   readonly samples: readonly Sample[];
+  /** The URL input, for the page-wide `/` shortcut. */
+  readonly inputRef: RefObject<HTMLInputElement | null>;
   readonly onInput: (value: string) => void;
   readonly onScan: () => void;
   readonly onSample: (sample: Sample) => void;
@@ -41,9 +44,9 @@ const ORIGIN: Record<Origin, string> = {
   history: "From recent scans",
 };
 
-function hint(check: UrlCheck, scanning: boolean): string {
+function hint(check: UrlCheck, scanning: boolean, attempted: boolean): string {
   if (scanning) return "A scan is running. Scan and the samples are available again when it returns.";
-  if (check === "empty") return "Paste a public GitHub pull request URL, or open a recorded sample.";
+  if (check === "empty") return attempted ? "Paste a pull request URL first, or open a recorded sample below." : "Paste a public GitHub pull request URL, or open a recorded sample.";
   if (check === "invalid") return "Not a pull request URL. Expected https://github.com/{owner}/{repo}/pull/{number}.";
   return "Public repositories only. Results are cached for each head commit.";
 }
@@ -56,7 +59,13 @@ function ScanSummary({ current }: { current: Current }) {
     <div className="mt-4 border-t border-hairline pt-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <VerdictBadge decision={verdict.decision} />
-        <a href={pr.url} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1.5 text-[13px] font-medium text-fg hover:underline ${path}`}>
+        {/* On a phone the link's padding makes a 44px target; the negative margin keeps the row's height. */}
+        <a
+          href={pr.url}
+          target="_blank"
+          rel="noreferrer"
+          className={`-my-3 inline-flex min-h-11 items-center gap-1.5 rounded text-[13px] font-medium text-fg hover:underline sm:my-0 sm:min-h-0 ${path}`}
+        >
           {prLabel(pr)}
           <ExternalLink className="shrink-0 text-fg-muted" />
         </a>
@@ -84,11 +93,21 @@ function ScanSummary({ current }: { current: Current }) {
 }
 
 export function CommandBar(props: CommandBarProps) {
-  const { input, check, scanning, error, current, samples } = props;
+  const { input, check, scanning, error, current, samples, inputRef } = props;
   const busy = scanning !== null;
+  /** Scan was pressed with no usable URL: the hint becomes the reason, in red, until the URL is valid. */
+  const [attempted, setAttempted] = useState(false);
+  const blocked = attempted && check !== "valid";
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!busy && check === "valid") props.onScan();
+    if (busy) return;
+    if (check !== "valid") {
+      setAttempted(true);
+      inputRef.current?.focus();
+      return;
+    }
+    setAttempted(false);
+    props.onScan();
   };
 
   return (
@@ -98,26 +117,38 @@ export function CommandBar(props: CommandBarProps) {
           Pull request URL
         </label>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-          <input
-            id="pr-url"
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            value={input}
-            onChange={(event) => props.onInput(event.target.value)}
-            placeholder="https://github.com/owner/repo/pull/123"
-            aria-describedby="pr-url-hint"
-            aria-invalid={check === "invalid"}
-            className="h-9 w-full min-w-0 shrink-0 rounded-lg sm:w-auto sm:flex-1 sm:shrink border border-hairline bg-canvas px-3 font-mono text-[13px] text-fg transition-colors duration-150 placeholder:text-fg-muted hover:border-fg-subtle focus:border-fg-subtle"
-          />
-          <button type="submit" disabled={busy || check !== "valid"} className={`${primaryButton} sm:w-24`}>
+          <div className="relative min-w-0 sm:flex-1">
+            <input
+              ref={inputRef}
+              id="pr-url"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              value={input}
+              onChange={(event) => props.onInput(event.target.value)}
+              placeholder="https://github.com/owner/repo/pull/123"
+              aria-describedby="pr-url-hint"
+              aria-invalid={check === "invalid" || blocked}
+              aria-keyshortcuts="/"
+              className={`peer h-11 w-full rounded-lg border bg-canvas px-3 font-mono text-[13px] text-fg transition-colors duration-150 placeholder:text-fg-muted hover:border-fg-subtle focus:border-fg-subtle sm:h-9 lg:pr-9 ${
+                blocked ? "border-critical/60" : "border-hairline"
+              }`}
+            />
+            {/* Desktop only, and only while the field is empty and not focused: press / to jump here. */}
+            {input === "" ? (
+              <kbd aria-hidden="true" className={`pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 lg:inline-flex lg:peer-focus:hidden ${kbd}`}>
+                /
+              </kbd>
+            ) : null}
+          </div>
+          <button type="submit" disabled={busy} className={`${primaryButton} sm:w-24`}>
             {busy ? "Scanning" : "Scan"}
           </button>
         </div>
-        <p id="pr-url-hint" className="mt-2 text-[12px] text-fg-muted">
-          {hint(check, busy)}
+        <p id="pr-url-hint" aria-live="polite" className={`mt-2 text-[12px] ${blocked ? "text-critical" : "text-fg-muted"}`}>
+          {hint(check, busy, attempted)}
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -14,7 +14,7 @@ import { label, path, rowButton } from "../ui.ts";
 import { bySeverity, costFindings, RULE_LABEL, securityFindings, type SeverityFilter } from "../view.ts";
 import { SeverityBadge } from "./Badges.tsx";
 import { Bezel } from "./Bezel.tsx";
-import { Empty, FindingDetail, SampleButton, SectionHead, SeverityFilterControl, type SampleAction } from "./Findings.tsx";
+import { Empty, FindingDetail, GetStarted, SectionHead, SeverityFilterControl, type SampleAction } from "./Findings.tsx";
 import { Chevron } from "./Icons.tsx";
 import { PathText } from "./PathText.tsx";
 
@@ -170,17 +170,17 @@ export function CostSecurityPanel({
   result,
   severity,
   onSeverity,
-  sample,
+  samples,
 }: {
   result: ScanResult | null;
   severity: SeverityFilter;
   onSeverity: (value: SeverityFilter) => void;
-  sample: SampleAction;
+  samples: readonly SampleAction[];
 }) {
   if (result === null) {
     return (
       <Bezel innerClassName="p-0">
-        <Empty action={<SampleButton action={sample} />}>Scan a pull request to see what its CDK and Terraform changes add to the monthly AWS bill, and what they expose.</Empty>
+        <GetStarted actions={samples} />
       </Bezel>
     );
   }

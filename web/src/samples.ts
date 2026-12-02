@@ -12,6 +12,8 @@ export interface Sample {
   readonly url: string;
   /** What the sample shows, on the chip. */
   readonly kind: string;
+  /** The empty state's button for this sample: which engine it shows. */
+  readonly action: string;
   readonly load: () => Promise<ScanResult>;
 }
 
@@ -25,11 +27,13 @@ export const SAMPLES: readonly Sample[] = [
   {
     url: "https://github.com/honojs/hono/pull/5674",
     kind: "TypeScript",
+    action: "Try TypeScript Blast Radius",
     load: () => checked(import("./samples/hono-5674.json")),
   },
   {
     url: "https://github.com/DevadarshiniK/DevOps-Assignment/pull/1",
     kind: "Terraform",
+    action: "Try Terraform AWS Cost",
     load: () => checked(import("./samples/cost.json")),
   },
 ];

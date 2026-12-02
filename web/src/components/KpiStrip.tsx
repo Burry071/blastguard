@@ -6,10 +6,8 @@
 import type { ReactNode } from "react";
 import type { ScanResult } from "@blastguard/backend/contracts";
 import { formatCount, formatUsd } from "../format.ts";
-import { label } from "../ui.ts";
+import { label, press } from "../ui.ts";
 import { bezelInner, bezelOuter } from "./Bezel.tsx";
-
-const press = "transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100";
 
 function Card({ title, value, unit, valueClass, foot }: { title: string; value: string; unit?: string; valueClass: string; foot: ReactNode }) {
   return (

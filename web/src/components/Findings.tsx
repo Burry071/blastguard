@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react";
 import type { Finding } from "@blastguard/backend/contracts";
 import { formatCount } from "../format.ts";
-import { ghostButton, path, rowButton, secondaryButton } from "../ui.ts";
+import { control, ghostButton, path, rowButton, secondaryButton } from "../ui.ts";
 import type { SeverityFilter } from "../view.ts";
 import { RULE_LABEL } from "../view.ts";
 import { SeverityBadge, Tag } from "./Badges.tsx";
@@ -113,7 +113,9 @@ export function SeverityFilterControl({ value, onChange, findings }: { value: Se
   return (
     <div role="group" aria-label="Filter findings by severity" className="flex flex-wrap gap-2">
       {options.map(([option, text]) => (
-        <button key={option} type="button" aria-pressed={value === option} onClick={() => onChange(option)} className={`${ghostButton} ${value === option ? "border-fg bg-elevated text-fg hover:border-fg" : ""}`}>
+        // The pressed state is its own class set, not overrides on ghostButton: Tailwind orders same-property
+        // utilities by name, so `border-hairline` and `text-fg-muted` would win over `border-fg` and `text-fg`.
+        <button key={option} type="button" aria-pressed={value === option} onClick={() => onChange(option)} className={value === option ? `${control} border-fg bg-elevated text-fg` : ghostButton}>
           {text}
           <span className="font-mono text-[11px] tabular-nums">{formatCount(counts[option])}</span>
         </button>
@@ -138,27 +140,32 @@ export function SectionHead({ id, title, meta, children }: { id: string; title: 
 }
 
 /** The one empty-state shape: what is missing, in a sentence. */
-export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  if (action === undefined) return <p className="px-4 py-6 text-[13px] text-fg">{children}</p>;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-      <p className="min-w-0 text-[13px] text-fg">{children}</p>
-      {action}
-    </div>
-  );
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="px-4 py-6 text-[13px] text-fg">{children}</p>;
 }
 
-/** The empty tab's one action: open the recorded sample that fills it. */
+/** One way in for a first-time visitor: open a recorded sample that shows one engine. */
 export interface SampleAction {
   readonly label: string;
   readonly disabled: boolean;
   readonly onOpen: () => void;
 }
 
-export function SampleButton({ action }: { action: SampleAction }) {
+/**
+ * The empty state of the Blast Radius and AWS Cost & Security tabs: what to do, and one tap into either engine.
+ * Side by side from `sm` up, stacked on a phone.
+ */
+export function GetStarted({ actions }: { actions: readonly SampleAction[] }) {
   return (
-    <button type="button" disabled={action.disabled} onClick={action.onOpen} className={secondaryButton}>
-      {action.label}
-    </button>
+    <div className="space-y-3 px-4 py-4 sm:py-5">
+      <p className="text-[13px] leading-5 text-fg">No scan yet. Paste a public pull request URL above, or try an engine on a recorded scan of a real pull request.</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {actions.map((action) => (
+          <button key={action.label} type="button" disabled={action.disabled} onClick={action.onOpen} className={`${secondaryButton} w-full`}>
+            {action.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

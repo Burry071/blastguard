@@ -13,7 +13,7 @@ import { CostSecurityPanel } from "./components/CostSecurityPanel.tsx";
 import { KpiStrip } from "./components/KpiStrip.tsx";
 import type { SampleAction } from "./components/Findings.tsx";
 import { RecentScansPanel } from "./components/RecentScansPanel.tsx";
-import { Tabs } from "./components/Tabs.tsx";
+import { TABS, Tabs } from "./components/Tabs.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { checkPrUrl } from "./pr-url.ts";
 import { SAMPLES, type Sample } from "./samples.ts";
@@ -25,6 +25,12 @@ type AppState =
   | { readonly status: "scanning"; readonly url: string; readonly startedAt: number; readonly previous: Current | null }
   | { readonly status: "done"; readonly current: Current }
   | { readonly status: "error"; readonly error: ApiError; readonly previous: Current | null };
+
+/** A key press meant for a text field, not for a page shortcut. */
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+}
 
 function currentOf(state: AppState): Current | null {
   if (state.status === "done") return state.current;
@@ -44,6 +50,7 @@ export function App() {
 
   const scanController = useRef<AbortController | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   const current = currentOf(state);
@@ -51,6 +58,29 @@ export function App() {
   const check = checkPrUrl(input);
 
   useEffect(() => () => scanController.current?.abort(), []);
+
+  // Page-wide shortcuts: `/` focuses the URL input, `1` `2` `3` open the tabs. Keys typed into a field, or held
+  // with a modifier (browser and screen reader shortcuts), are left alone.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
+      if (event.key === "/") {
+        event.preventDefault();
+        inputRef.current?.focus();
+        return;
+      }
+      const next = TABS.find((t) => t.key === event.key);
+      if (next === undefined) return;
+      event.preventDefault();
+      setTab(next.id);
+      // From a focused tab, focus follows the selection, as it does with the arrow keys.
+      if (event.target instanceof Element && event.target.getAttribute("role") === "tab") {
+        requestAnimationFrame(() => document.getElementById(`tab-${next.id}`)?.focus());
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (jump === 0) return;
@@ -113,17 +143,12 @@ export function App() {
   const counts: Partial<Record<TabId, number>> =
     result === null ? {} : { blast: blastFindings(result).length, cost: costFindings(result).length + securityFindings(result).length };
 
-  /** An empty tab offers the recorded sample that fills it: the TypeScript one, or the Terraform one. */
-  const sampleAction = (index: 0 | 1): SampleAction => {
-    const sample = SAMPLES[index];
-    return {
-      label: `Open the ${sample?.kind ?? ""} sample`,
-      disabled: state.status === "scanning" || sample === undefined,
-      onOpen: () => {
-        if (sample !== undefined) openSample(sample);
-      },
-    };
-  };
+  /** The empty tabs' two ways in, one per engine, each opening its recorded sample. */
+  const sampleActions: SampleAction[] = SAMPLES.map((sample) => ({
+    label: sample.action,
+    disabled: state.status === "scanning",
+    onOpen: () => openSample(sample),
+  }));
 
   const panel = (id: TabId) => ({
     role: "tabpanel" as const,
@@ -138,7 +163,7 @@ export function App() {
     <div className="min-h-dvh">
       <a
         href="#main"
-        className="sr-only rounded-lg border border-hairline bg-elevated px-3 py-2 text-[13px] font-medium text-fg focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-10"
+        className="sr-only rounded-lg border border-hairline bg-elevated px-3 text-[13px] font-medium text-fg focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-10 focus:inline-flex focus:min-h-11 focus:items-center"
       >
         Skip to the scanner
       </a>
@@ -151,6 +176,7 @@ export function App() {
           error={state.status === "error" ? state.error : null}
           current={current}
           samples={SAMPLES}
+          inputRef={inputRef}
           onInput={setInput}
           onScan={scan}
           onSample={openSample}
@@ -160,10 +186,10 @@ export function App() {
           <Tabs active={tab} onChange={setTab} counts={counts} />
           <div className="pt-4 sm:pt-5">
             <div {...panel("blast")}>
-              <BlastRadiusPanel result={result} severity={severity} onSeverity={setSeverity} sample={sampleAction(0)} />
+              <BlastRadiusPanel result={result} severity={severity} onSeverity={setSeverity} samples={sampleActions} />
             </div>
             <div {...panel("cost")}>
-              <CostSecurityPanel result={result} severity={severity} onSeverity={setSeverity} sample={sampleAction(1)} />
+              <CostSecurityPanel result={result} severity={severity} onSeverity={setSeverity} samples={sampleActions} />
             </div>
             <div {...panel("recent")}>
               <RecentScansPanel active={tab === "recent"} version={historyVersion} scanning={state.status === "scanning"} currentScanId={result?.scanId} onSelect={openHistory} />

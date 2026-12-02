@@ -13,7 +13,7 @@ import { useMediaQuery } from "../use-media-query.ts";
 import { blastFindings, bySeverity, callersByDepth, defaultChangedFile, inspect, type ChangedFileView, type Inspection, type SeverityFilter } from "../view.ts";
 import { SeverityBadge, Tag } from "./Badges.tsx";
 import { Bezel } from "./Bezel.tsx";
-import { Empty, FindingRow, SampleButton, SectionHead, SeverityFilterControl, type SampleAction } from "./Findings.tsx";
+import { Empty, FindingRow, GetStarted, SectionHead, SeverityFilterControl, type SampleAction } from "./Findings.tsx";
 import { Chevron } from "./Icons.tsx";
 import { PathText } from "./PathText.tsx";
 
@@ -210,7 +210,7 @@ function Inspector({ inspection, wide }: { inspection: Inspection; wide: boolean
           const id = `callers-${view.file.path.replace(/[^A-Za-z0-9]/g, "-")}`;
           return (
             <li key={view.file.path} className="border-b border-hairline last:border-b-0">
-              <button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => toggle(view.file.path)} className={`${rowButton} flex items-start gap-2 px-3 py-2.5`}>
+              <button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => toggle(view.file.path)} className={`${rowButton} flex min-h-11 items-start gap-2 px-3 py-3`}>
                 <Chevron className={`mt-0.5 shrink-0 text-fg-muted ${expanded ? "rotate-90" : ""}`} />
                 <ChangedRowLabel view={view} inspection={inspection} />
               </button>
@@ -231,12 +231,12 @@ export function BlastRadiusPanel({
   result,
   severity,
   onSeverity,
-  sample,
+  samples,
 }: {
   result: ScanResult | null;
   severity: SeverityFilter;
   onSeverity: (value: SeverityFilter) => void;
-  sample: SampleAction;
+  samples: readonly SampleAction[];
 }) {
   const wide = useMediaQuery("(min-width: 768px)");
   const inspection = useMemo(() => (result === null ? null : inspect(result)), [result]);
@@ -244,7 +244,7 @@ export function BlastRadiusPanel({
   if (result === null || inspection === null) {
     return (
       <Bezel innerClassName="p-0">
-        <Empty action={<SampleButton action={sample} />}>Scan a pull request to see which TypeScript files its changes reach, and what they break.</Empty>
+        <GetStarted actions={samples} />
       </Bezel>
     );
   }
