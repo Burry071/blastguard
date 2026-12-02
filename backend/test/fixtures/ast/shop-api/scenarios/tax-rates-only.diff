@@ -1,0 +1,23 @@
+diff --git a/src/billing/tax.ts b/src/billing/tax.ts
+index a04c18c..12d6047 100644
+--- a/src/billing/tax.ts
++++ b/src/billing/tax.ts
+@@ -1,17 +1,17 @@
+-const RATES: Record<string, number> = { US: 0.07, DE: 0.19, GB: 0.2 };
++const RATES: Record<string, number> = { US: 0.08, DE: 0.19, GB: 0.2 };
+ 
+ export function calculateTax(amount: number, region: string): number {
+   const rate = RATES[region] ?? 0;
+   return Math.round(amount * rate * 100) / 100;
+ }
+ 
+ export function taxRegions(): string[] {
+   return Object.keys(RATES);
+ }
+ 
+ export function applyDiscount(
+   amount: number,
+   percent: number,
+ ): number {
+   return amount - (amount * percent) / 100;
+ }

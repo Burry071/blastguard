@@ -1,0 +1,10 @@
+diff --git a/src/lib/legacy-format.ts b/src/lib/legacy-format.ts
+deleted file mode 100644
+index a966456..0000000
+--- a/src/lib/legacy-format.ts
++++ /dev/null
+@@ -1,4 +0,0 @@
+-/** Pre-2020 number formatting. Superseded by formatMoney. */
+-export function legacyFormat(value: number): string {
+-  return value.toFixed(2);
+-}

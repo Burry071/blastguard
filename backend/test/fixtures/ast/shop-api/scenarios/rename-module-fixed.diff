@@ -1,0 +1,47 @@
+diff --git a/src/billing/invoice.ts b/src/billing/invoice.ts
+index 876d91c..8c695f4 100644
+--- a/src/billing/invoice.ts
++++ b/src/billing/invoice.ts
+@@ -1,8 +1,8 @@
+ import { formatMoney, type Money } from "../lib/money.js";
+-import { legacyFormat } from "../lib/legacy-format.js";
++import { legacyFormat } from "../lib/format-number.js";
+ import { calculateTax } from "./tax.js";
+ 
+ export function renderInvoice(total: Money, region: string): string {
+   const tax = calculateTax(total.amount, region);
+   return `${formatMoney(total)} (tax ${legacyFormat(tax)})`;
+ }
+diff --git a/src/billing/refund.ts b/src/billing/refund.ts
+index e221cd8..8d1419b 100644
+--- a/src/billing/refund.ts
++++ b/src/billing/refund.ts
+@@ -1,9 +1,9 @@
+ import { addMoney, formatMoney, type Money } from "../lib/money.js";
+-import { legacyFormat } from "../lib/legacy-format.js";
++import { legacyFormat } from "../lib/format-number.js";
+ import { log } from "../lib/logger.js";
+ 
+ export function refund(original: Money, fee: Money): string {
+   const net = addMoney(original, { amount: -fee.amount, currency: fee.currency });
+   log(`refunding ${formatMoney(net)} after fee ${legacyFormat(fee.amount)}`);
+   return formatMoney(net);
+ }
+diff --git a/src/lib/legacy-format.ts b/src/lib/format-number.ts
+similarity index 100%
+rename from src/lib/legacy-format.ts
+rename to src/lib/format-number.ts
+diff --git a/src/reports/summary.ts b/src/reports/summary.ts
+index 66ab176..9fc6466 100644
+--- a/src/reports/summary.ts
++++ b/src/reports/summary.ts
+@@ -1,8 +1,8 @@
+ import { formatMoney, type Money } from "../lib/money.js";
+-import { legacyFormat } from "../lib/legacy-format";
++import { legacyFormat } from "../lib/format-number.js";
+ import * as tax from "../billing/tax.js";
+ 
+ export function summary(total: Money, region: string): string {
+   const owed = tax.calculateTax(total.amount, region);
+   return `${formatMoney(total)} owes ${legacyFormat(owed)}`;
+ }

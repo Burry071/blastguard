@@ -1,0 +1,19 @@
+diff --git a/src/users/profile.ts b/src/users/profile.ts
+index b3f5136..bf886cb 100644
+--- a/src/users/profile.ts
++++ b/src/users/profile.ts
+@@ -1,13 +1,13 @@
+ export interface User {
+   id: string;
+   first: string;
+   last: string;
+ }
+ 
+-export default function displayName(user: User): string {
++export default function displayName(user: User, locale: string): string {
+   return `${user.first} ${user.last}`;
+ }
+ 
+ export function initials(user: User): string {
+   return `${user.first[0] ?? ""}${user.last[0] ?? ""}`;
+ }

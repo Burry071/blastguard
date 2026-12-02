@@ -1,0 +1,7 @@
+diff --git a/src/lib/index.ts b/src/lib/index.ts
+index 0345a12..192c777 100644
+--- a/src/lib/index.ts
++++ b/src/lib/index.ts
+@@ -1,2 +1 @@
+ export * from "./money.js";
+-export * from "./logger.js";

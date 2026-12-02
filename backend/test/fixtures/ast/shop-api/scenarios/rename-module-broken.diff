@@ -1,0 +1,4 @@
+diff --git a/src/lib/legacy-format.ts b/src/lib/format-number.ts
+similarity index 100%
+rename from src/lib/legacy-format.ts
+rename to src/lib/format-number.ts

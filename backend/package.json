@@ -5,15 +5,25 @@
   "description": "BlastGuard Lambda handlers: AST blast radius, AWS cost rules, Bedrock summary.",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./contracts": {
+      "types": "./src/contracts.ts",
+      "default": "./src/contracts.ts"
+    }
+  },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@typescript/typescript6": "^6.0.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.164",
     "@types/node": "^24.19.4",
-    "typescript": "~7.0.2"
+    "fast-check": "^4.11.0",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
   }
 }

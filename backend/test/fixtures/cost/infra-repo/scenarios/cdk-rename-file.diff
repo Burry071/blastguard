@@ -1,0 +1,4 @@
+diff --git a/infra/lib/legacy-stack.ts b/infra/lib/old-stack.ts
+similarity index 100%
+rename from infra/lib/legacy-stack.ts
+rename to infra/lib/old-stack.ts

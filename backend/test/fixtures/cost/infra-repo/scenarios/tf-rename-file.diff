@@ -1,0 +1,4 @@
+diff --git a/terraform/legacy.tf b/terraform/old.tf
+similarity index 100%
+rename from terraform/legacy.tf
+rename to terraform/old.tf

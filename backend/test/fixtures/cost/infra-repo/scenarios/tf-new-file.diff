@@ -1,0 +1,16 @@
+diff --git a/terraform/edge.tf b/terraform/edge.tf
+new file mode 100644
+index 0000000..0a9dc19
+--- /dev/null
++++ b/terraform/edge.tf
+@@ -0,0 +1,10 @@
++resource "aws_nat_gateway" "edge" {
++  count         = 2
++  allocation_id = "eipalloc-0123456789abcdef0"
++  subnet_id     = "subnet-0123456789abcdef0"
++}
++
++resource "aws_s3_bucket" "static" {
++  bucket = "edge-static"
++  acl    = "public-read"
++}
