@@ -41,6 +41,7 @@ const scan: ScanResult = {
   kpis: { blastRadiusFiles: 1, estMonthlyDeltaUsd: -12.5, criticalRisks: 1, noiseFiltered: 0 },
   blastRadius: {
     changedFiles: [{ path: "src/b.ts", status: "modified" }],
+    totalChangedFiles: 1,
     impacted: [{ file: "src/a.ts", depth: 1, via: "src/b.ts" }],
     totalImpacted: 1,
   },

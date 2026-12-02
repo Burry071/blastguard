@@ -21,11 +21,11 @@ const PR_NUMBER = /^[1-9][0-9]{0,8}$/;
 /** Whitespace and control characters are never part of a URL the dashboard or a user would paste. */
 const FORBIDDEN = /[\s\u0000-\u001f\u007f]/;
 
-function isValidOwner(value: string): boolean {
+export function isValidOwner(value: string): boolean {
   return value.length <= OWNER_MAX_LENGTH && OWNER.test(value);
 }
 
-function isValidRepo(value: string): boolean {
+export function isValidRepo(value: string): boolean {
   return (
     value.length <= REPO_MAX_LENGTH &&
     REPO.test(value) &&

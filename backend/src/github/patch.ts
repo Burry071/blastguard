@@ -6,13 +6,29 @@
  * first hunk are ignored). Hunk line counts decide where a hunk ends, so a deleted line that starts
  * with `-- ` is never mistaken for a file header.
  */
-import { ALL_LINES, changedLines, type ChangedLines } from "../changed-lines.js";
+import { ALL_LINES, NO_LINES, changedLines, type ChangedLines } from "../changed-lines.js";
 
 const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
 /**
- * `undefined` means GitHub omitted the patch (very large or binary diffs), so every line counts as
- * changed. An empty string means a diff with no content change, so no line does.
+ * The changed lines of one file from the "list pull request files" response.
+ *
+ * GitHub omits `patch` in two different situations, and `changes` (additions + deletions, which GitHub
+ * still reports) tells them apart:
+ * - `changes === 0`: nothing in the content changed. This is a pure rename (100% similarity), a
+ *   mode-only change, or an empty or binary file. No line counts as changed, so `NO_LINES`.
+ *   Treating it as `ALL_LINES` would blame a renamed file for every old risk inside it.
+ * - `changes > 0`: the diff is too large for GitHub to include. Any line may have changed, so `ALL_LINES`.
+ */
+export function changedLinesFor(file: { readonly patch?: string | undefined; readonly changes: number }): ChangedLines {
+  if (file.patch !== undefined) return parsePatch(file.patch);
+  return file.changes === 0 ? NO_LINES : ALL_LINES;
+}
+
+/**
+ * `undefined` means GitHub omitted the patch, so every line counts as changed (callers that know the
+ * file's `changes` count should use `changedLinesFor`). An empty string means a diff with no content
+ * change, so no line does.
  */
 export function parsePatch(patch: string | undefined): ChangedLines {
   if (patch === undefined) return ALL_LINES;

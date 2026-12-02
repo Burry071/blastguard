@@ -100,13 +100,15 @@ export function blastRadius(graph: ImportGraph, changed: ReadonlySet<string>): I
   return impacted.sort((a, b) => compareNumbers(a.depth, b.depth) || compareStrings(a.file, b.file));
 }
 
-/** The contract shape: at most 200 impacted files listed, with the true total. */
+/** The contract shape: the changed and impacted files listed up to their caps, each with its true total. */
 export function toBlastRadius(
   changedFiles: readonly { path: string; status: FileStatus }[],
   impacted: readonly ImpactedFile[],
 ): BlastRadius {
+  const sorted = [...changedFiles].sort((a, b) => compareStrings(a.path, b.path));
   return {
-    changedFiles: [...changedFiles].sort((a, b) => compareStrings(a.path, b.path)),
+    changedFiles: sorted.slice(0, LIMITS.maxChangedFilesListed),
+    totalChangedFiles: sorted.length,
     impacted: impacted.slice(0, LIMITS.maxImpactedFilesListed).map(({ file, depth, via }) => ({ file, depth, via })),
     totalImpacted: impacted.length,
   };

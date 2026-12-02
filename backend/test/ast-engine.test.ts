@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { analyzeAst } from "../src/ast/index.js";
 import { ALL_LINES, changedLines } from "../src/changed-lines.js";
 import { compareFindings } from "../src/compare.js";
-import { CandidateFindingSchema, FindingSchema, type CandidateFinding } from "../src/contracts.js";
+import { BlastRadiusSchema, CandidateFindingSchema, FindingSchema, type CandidateFinding } from "../src/contracts.js";
 import { LIMITS } from "../src/limits.js";
 import { applyGate } from "../src/pipeline/gate.js";
 import type { ChangedFile, SourceFile } from "../src/snapshot.js";
@@ -46,6 +46,7 @@ describe("AST engine on real PR diffs", () => {
       const { result } = run("delete-module");
       expect(result.blastRadius).toEqual({
         changedFiles: [{ path: "src/lib/legacy-format.ts", status: "removed" }],
+        totalChangedFiles: 1,
         impacted: [
           { file: "src/billing/invoice.ts", depth: 1, via: "src/lib/legacy-format.ts" },
           { file: "src/billing/refund.ts", depth: 1, via: "src/lib/legacy-format.ts" },
@@ -79,6 +80,7 @@ describe("AST engine on real PR diffs", () => {
           { path: "src/lib/format-number.ts", status: "renamed" },
           { path: "src/reports/summary.ts", status: "modified" },
         ],
+        totalChangedFiles: 4,
         impacted: [
           { file: "src/api/invoice-route.ts", depth: 1, via: "src/billing/invoice.ts" },
           { file: "src/api/report-route.ts", depth: 1, via: "src/reports/summary.ts" },
@@ -523,9 +525,22 @@ describe("analyzeAst edge cases", () => {
     expect(brief(candidates)).toEqual(["AST_IMPORT_OF_DELETED_MODULE CRITICAL src/nodenext.ts:1"]);
   });
 
+  it("lists at most 500 changed files, sorted by path, but reports the true total", () => {
+    const paths = Array.from({ length: 700 }, (_, i) => `src/m${String(i).padStart(3, "0")}.ts`);
+    const { blastRadius } = analyzeAst({
+      files: paths.map((path) => ({ path, text: "export const v = 1;\n" })),
+      changes: [...paths].reverse().map((path) => change(path)),
+    });
+    expect(blastRadius.changedFiles).toHaveLength(LIMITS.maxChangedFilesListed);
+    expect(blastRadius.changedFiles[0]?.path).toBe("src/m000.ts");
+    expect(blastRadius.changedFiles[499]?.path).toBe("src/m499.ts");
+    expect(blastRadius.totalChangedFiles).toBe(700);
+    expect(BlastRadiusSchema.safeParse(blastRadius).success).toBe(true);
+  });
+
   it("returns an empty analysis for an empty snapshot", () => {
     expect(analyzeAst({ files: [], changes: [] })).toEqual({
-      blastRadius: { changedFiles: [], impacted: [], totalImpacted: 0 },
+      blastRadius: { changedFiles: [], totalChangedFiles: 0, impacted: [], totalImpacted: 0 },
       candidates: [],
     });
   });

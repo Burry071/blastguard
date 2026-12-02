@@ -87,7 +87,10 @@ export const FileStatusSchema = z.enum([
 export type FileStatus = z.infer<typeof FileStatusSchema>;
 
 export const BlastRadiusSchema = z.object({
-  changedFiles: z.array(z.object({ path: z.string().min(1), status: FileStatusSchema })),
+  /** At most `LIMITS.maxChangedFilesListed`, sorted by path. `totalChangedFiles` is the true count. */
+  changedFiles: z.array(z.object({ path: z.string().min(1), status: FileStatusSchema })).max(LIMITS.maxChangedFilesListed),
+  /** Changed TypeScript files, including those not listed above. */
+  totalChangedFiles: z.int().min(0),
   impacted: z
     .array(
       z.object({
@@ -106,13 +109,13 @@ export const VerdictSchema = z.object({
   decision: z.enum(["BLOCK", "REVIEW", "PASS"]),
   summary: z.string().max(1200),
   source: z.enum(["bedrock", "deterministic"]),
-  modelId: z.string().optional(),
+  modelId: z.string().max(200).optional(),
 });
 export type Verdict = z.infer<typeof VerdictSchema>;
 
 export const ScanLimitsSchema = z.object({
   truncated: z.boolean(),
-  reason: z.string().optional(),
+  reason: z.string().max(500).optional(),
 });
 export type ScanLimits = z.infer<typeof ScanLimitsSchema>;
 
