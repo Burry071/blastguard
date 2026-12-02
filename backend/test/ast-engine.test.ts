@@ -48,12 +48,12 @@ describe("AST engine on real PR diffs", () => {
         changedFiles: [{ path: "src/lib/legacy-format.ts", status: "removed" }],
         totalChangedFiles: 1,
         impacted: [
-          { file: "src/billing/invoice.ts", depth: 1, via: "src/lib/legacy-format.ts" },
-          { file: "src/billing/refund.ts", depth: 1, via: "src/lib/legacy-format.ts" },
-          { file: "src/reports/summary.ts", depth: 1, via: "src/lib/legacy-format.ts" },
-          { file: "src/api/invoice-route.ts", depth: 2, via: "src/billing/invoice.ts" },
-          { file: "src/api/report-route.ts", depth: 2, via: "src/reports/summary.ts" },
-          { file: "src/api/server.ts", depth: 3, via: "src/api/invoice-route.ts" },
+          { file: "src/billing/invoice.ts", depth: 1, via: "src/lib/legacy-format.ts", line: 2 },
+          { file: "src/billing/refund.ts", depth: 1, via: "src/lib/legacy-format.ts", line: 2 },
+          { file: "src/reports/summary.ts", depth: 1, via: "src/lib/legacy-format.ts", line: 2 },
+          { file: "src/api/invoice-route.ts", depth: 2, via: "src/billing/invoice.ts", line: 2 },
+          { file: "src/api/report-route.ts", depth: 2, via: "src/reports/summary.ts", line: 2 },
+          { file: "src/api/server.ts", depth: 3, via: "src/api/invoice-route.ts", line: 2 },
         ],
         totalImpacted: 6,
       });
@@ -82,10 +82,10 @@ describe("AST engine on real PR diffs", () => {
         ],
         totalChangedFiles: 4,
         impacted: [
-          { file: "src/api/invoice-route.ts", depth: 1, via: "src/billing/invoice.ts" },
-          { file: "src/api/report-route.ts", depth: 1, via: "src/reports/summary.ts" },
-          { file: "src/api/server.ts", depth: 2, via: "src/api/invoice-route.ts" },
-          { file: "src/main.ts", depth: 3, via: "src/api/server.ts" },
+          { file: "src/api/invoice-route.ts", depth: 1, via: "src/billing/invoice.ts", line: 2 },
+          { file: "src/api/report-route.ts", depth: 1, via: "src/reports/summary.ts", line: 2 },
+          { file: "src/api/server.ts", depth: 2, via: "src/api/invoice-route.ts", line: 2 },
+          { file: "src/main.ts", depth: 3, via: "src/api/server.ts", line: 1 },
         ],
         totalImpacted: 4,
       });
@@ -377,6 +377,12 @@ describe("Property 5: blast radius depth and uniqueness", () => {
           expect(graph.edges[index]).toContain(viaIndex);
           const viaDepth = changedNames.has(item.via) ? 0 : expected.get(item.via);
           expect(viaDepth).toBe(item.depth - 1);
+          // `line` is the line of the file that imports `via`: the first such import, in source order.
+          const text = files.find((f) => f.path === item.file)?.text ?? "";
+          const viaSpecifier = `./f${String(viaIndex).padStart(2, "0")}.js`;
+          const lines = text.split("\n");
+          expect(lines[(item.line ?? 0) - 1], `${item.file}:${item.line}`).toContain(`"${viaSpecifier}"`);
+          expect(lines.findIndex((l) => l.includes(`"${viaSpecifier}"`)) + 1).toBe(item.line);
         }
         // Sorted by depth, then path.
         const keys = blastRadius.impacted.map((i) => `${i.depth}|${i.file}`);

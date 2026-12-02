@@ -10,7 +10,7 @@ import { LIMITS } from "./limits.js";
  * Bump whenever a rule, a rule fix, or the price table changes. It is part of the scan cache key,
  * so a bump invalidates every cached scan.
  */
-export const RULESET_VERSION = 1;
+export const RULESET_VERSION = 2;
 
 export const SeveritySchema = z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]);
 export type Severity = z.infer<typeof SeveritySchema>;
@@ -40,6 +40,8 @@ export const CandidateFindingSchema = z.object({
   evidence: z.string().max(300).optional(),
   fix: FixSchema.optional(),
   monthlyUsdDelta: z.number().optional(),
+  /** The infrastructure resource a cost or security finding is about: `aws_nat_gateway.main`, `ec2.Vpc "Network"`. */
+  resource: z.string().min(1).max(160).optional(),
 });
 export type CandidateFinding = z.infer<typeof CandidateFindingSchema>;
 
@@ -98,6 +100,8 @@ export const BlastRadiusSchema = z.object({
         depth: z.int().min(1).max(LIMITS.maxBlastRadiusDepth),
         /** The file one hop closer to the changed file. */
         via: z.string().min(1),
+        /** The line in `file` that imports `via`. */
+        line: z.int().min(1).optional(),
       }),
     )
     .max(LIMITS.maxImpactedFilesListed),
@@ -112,6 +116,19 @@ export const VerdictSchema = z.object({
   modelId: z.string().max(200).optional(),
 });
 export type Verdict = z.infer<typeof VerdictSchema>;
+
+/** One step of the scan pipeline, as the server measured it. */
+export const PipelineStageSchema = z.object({
+  id: z.enum(["fetch", "ast", "cost", "bedrock"]),
+  /** `skipped`: the step had nothing to do. `fallback`: Bedrock failed and the deterministic summary was used. */
+  status: z.enum(["done", "skipped", "fallback"]),
+  ms: z.int().min(0),
+  detail: z.string().max(120).optional(),
+});
+export type PipelineStage = z.infer<typeof PipelineStageSchema>;
+
+export const PipelineSchema = z.object({ stages: z.array(PipelineStageSchema).length(4) });
+export type Pipeline = z.infer<typeof PipelineSchema>;
 
 export const ScanLimitsSchema = z.object({
   truncated: z.boolean(),
@@ -130,6 +147,8 @@ export const ScanResultSchema = z.object({
   findings: z.array(FindingSchema).max(LIMITS.maxFindings),
   verdict: VerdictSchema,
   limits: ScanLimitsSchema,
+  /** Absent on scans stored before the pipeline was recorded. */
+  pipeline: PipelineSchema.optional(),
 });
 export type ScanResult = z.infer<typeof ScanResultSchema>;
 

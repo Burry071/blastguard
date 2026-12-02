@@ -1,0 +1,128 @@
+{
+  "scanId": "6d24511d-e7a1-42eb-a469-cafa73546933",
+  "createdAt": "2026-12-02T19:53:20.702Z",
+  "source": "api",
+  "rulesetVersion": 2,
+  "pr": {
+    "owner": "DevadarshiniK",
+    "repo": "DevOps-Assignment",
+    "number": 1,
+    "url": "https://github.com/DevadarshiniK/DevOps-Assignment/pull/1",
+    "title": "feat: Initial AWS infrastructure setup with Terraform",
+    "author": "DevadarshiniK",
+    "headSha": "5e3b77ce8bd416e490e35f79f9c60ca3300d89f2",
+    "baseSha": "8f433d0cf327082da77f18bc4fa63d04bfd35892"
+  },
+  "kpis": {
+    "blastRadiusFiles": 0,
+    "estMonthlyDeltaUsd": 197.12,
+    "criticalRisks": 0,
+    "noiseFiltered": 4
+  },
+  "blastRadius": {
+    "changedFiles": [],
+    "totalChangedFiles": 0,
+    "impacted": [],
+    "totalImpacted": 0
+  },
+  "findings": [
+    {
+      "id": "a4fdb95f54b44552",
+      "ruleId": "COST_NAT_GATEWAY",
+      "category": "cost",
+      "severity": "HIGH",
+      "title": "Adds $32.85/mo: 1 NAT gateway at $32.85/mo each",
+      "file": "infrastructure/terraform/dev/tfplan (2)/tfconfig/m-/vpc.tf",
+      "line": 55,
+      "evidence": "resource \"aws_nat_gateway\" \"main\" {",
+      "fix": {
+        "instruction": "Each NAT gateway costs $32.85/mo before data processing. Use one NAT gateway (natGateways: 1) or none for non-production, or add VPC gateway endpoints for S3 and DynamoDB to cut NAT traffic.",
+        "source": "rule"
+      },
+      "monthlyUsdDelta": 32.85,
+      "resource": "aws_nat_gateway.main"
+    },
+    {
+      "id": "e7841cd008d3199a",
+      "ruleId": "COST_NAT_GATEWAY",
+      "category": "cost",
+      "severity": "HIGH",
+      "title": "Adds $32.85/mo: 1 NAT gateway at $32.85/mo each",
+      "file": "infrastructure/terraform/dev/vpc.tf",
+      "line": 55,
+      "evidence": "resource \"aws_nat_gateway\" \"main\" {",
+      "fix": {
+        "instruction": "Each NAT gateway costs $32.85/mo before data processing. Use one NAT gateway (natGateways: 1) or none for non-production, or add VPC gateway endpoints for S3 and DynamoDB to cut NAT traffic.",
+        "source": "rule"
+      },
+      "monthlyUsdDelta": 32.85,
+      "resource": "aws_nat_gateway.main"
+    },
+    {
+      "id": "eda0472b67a920bc",
+      "ruleId": "COST_NAT_GATEWAY",
+      "category": "cost",
+      "severity": "HIGH",
+      "title": "Adds $32.85/mo: 1 NAT gateway at $32.85/mo each",
+      "file": "infrastructure/terraform/prod/vpc.tf",
+      "line": 55,
+      "evidence": "resource \"aws_nat_gateway\" \"main\" {",
+      "fix": {
+        "instruction": "Each NAT gateway costs $32.85/mo before data processing. Use one NAT gateway (natGateways: 1) or none for non-production, or add VPC gateway endpoints for S3 and DynamoDB to cut NAT traffic.",
+        "source": "rule"
+      },
+      "monthlyUsdDelta": 32.85,
+      "resource": "aws_nat_gateway.main"
+    },
+    {
+      "id": "59c2111d5fb2a1be",
+      "ruleId": "COST_NAT_GATEWAY",
+      "category": "cost",
+      "severity": "HIGH",
+      "title": "Adds $32.85/mo: 1 NAT gateway at $32.85/mo each",
+      "file": "infrastructure/terraform/staging/vpc.tf",
+      "line": 55,
+      "evidence": "resource \"aws_nat_gateway\" \"main\" {",
+      "fix": {
+        "instruction": "Each NAT gateway costs $32.85/mo before data processing. Use one NAT gateway (natGateways: 1) or none for non-production, or add VPC gateway endpoints for S3 and DynamoDB to cut NAT traffic.",
+        "source": "rule"
+      },
+      "monthlyUsdDelta": 32.85,
+      "resource": "aws_nat_gateway.main"
+    }
+  ],
+  "verdict": {
+    "decision": "REVIEW",
+    "summary": "REVIEW: 4 findings (0 critical, 4 high) in cost: 4. Blast radius: 0 files. Est. AWS delta: +$197.12/mo. Noise filtered: 4. Top findings: infrastructure/terraform/dev/tfplan (2)/tfconfig/m-/vpc.tf:55 COST_NAT_GATEWAY; infrastructure/terraform/dev/vpc.tf:55 COST_NAT_GATEWAY; infrastructure/terraform/prod/vpc.tf:55 COST_NAT_GATEWAY.",
+    "source": "deterministic"
+  },
+  "limits": {
+    "truncated": false
+  },
+  "pipeline": {
+    "stages": [
+      {
+        "id": "fetch",
+        "status": "done",
+        "ms": 6525
+      },
+      {
+        "id": "ast",
+        "status": "skipped",
+        "ms": 1,
+        "detail": "no TypeScript files changed"
+      },
+      {
+        "id": "cost",
+        "status": "done",
+        "ms": 18
+      },
+      {
+        "id": "bedrock",
+        "status": "skipped",
+        "ms": 0,
+        "detail": "not called for recorded samples"
+      }
+    ]
+  }
+}

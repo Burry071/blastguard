@@ -14,7 +14,7 @@ import { LIMITS } from "../limits.js";
 import { createLogger, type Logger } from "../log.js";
 import { runScan, type RunScanOutput } from "../pipeline/run-scan.js";
 import { parsePrUrl } from "../pr-url.js";
-import { failureResponse, methodOf, notFound, ok, parseJson, rawBody, requestIdOf, type HttpHandler } from "./common.js";
+import { CACHE_HEADER, failureResponse, methodOf, notFound, ok, parseJson, rawBody, requestIdOf, type HttpHandler } from "./common.js";
 import { getRuntime, type Runtime } from "./runtime.js";
 
 export interface AnalyzeDeps {
@@ -62,7 +62,7 @@ export function createAnalyzeHandler(deps: AnalyzeDeps): HttpHandler {
         bedrock,
         ...timingFields(timings),
       });
-      return ok(result);
+      return ok(result, 200, { [CACHE_HEADER]: cached ? "hit" : "miss" });
     } catch (cause) {
       return failureResponse(cause, log);
     }

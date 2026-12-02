@@ -57,8 +57,11 @@ export function parseJson(bytes: Buffer): unknown {
   }
 }
 
-export function ok(body: unknown, status = 200): APIGatewayProxyStructuredResultV2 {
-  return json(status, body, NO_STORE);
+/** Whether a scan result came from the head-SHA cache. Read by the dashboard to label the result. */
+export const CACHE_HEADER = "x-blastguard-cache";
+
+export function ok(body: unknown, status = 200, headers: Record<string, string> = {}): APIGatewayProxyStructuredResultV2 {
+  return json(status, body, { ...NO_STORE, ...headers });
 }
 
 const INTERNAL_MESSAGE = "An internal error occurred.";

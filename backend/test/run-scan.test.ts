@@ -435,6 +435,59 @@ describe("runScan: the time budget", () => {
   });
 });
 
+describe("runScan: the pipeline record the dashboard's stepper shows", () => {
+  /** A clock that moves a fixed amount on each GitHub call, so every stage has a known duration. */
+  const timed = (name: string, ms: Record<string, number>, rigOver: Parameters<typeof rig>[1] = {}) => {
+    const time = clock();
+    const github = githubFromScenario(scenario("cost", "infra-repo", name), { onCall: (method) => time.advance(ms[method] ?? 0) });
+    const t = rig(github, rigOver);
+    return { t, run: () => t.run({}, { now: time.now }) };
+  };
+
+  it("records the four steps in order, with the fetch time summed from every GitHub call", async () => {
+    const { run } = timed("cdk-nat-three-azs", { getPullRequest: 120, listChangedFiles: 80, downloadSources: 900, getFileAtRef: 40 });
+    const { result } = await run();
+    expect(result.pipeline?.stages.map((s) => s.id)).toEqual(["fetch", "ast", "cost", "bedrock"]);
+    expect(result.pipeline?.stages[0]).toEqual({ id: "fetch", status: "done", ms: 120 + 80 + 900 + 40 });
+    expect(result.pipeline?.stages[2]).toEqual({ id: "cost", status: "done", ms: 0 });
+    expect(result.pipeline?.stages[3]).toMatchObject({ id: "bedrock", status: "done" });
+    expect(ScanResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("marks Bedrock as a fallback, naming the failure, when the model fails", async () => {
+    const failing: Summarizer = async () => {
+      throw new SummarizerError("throttled");
+    };
+    const { run } = timed("cdk-nat-three-azs", {}, { summarizer: failing });
+    expect((await run()).result.pipeline?.stages[3]).toEqual({ id: "bedrock", status: "fallback", ms: 0, detail: "throttled" });
+  });
+
+  it("marks a step skipped, with the reason, when it had nothing to do", async () => {
+    const noFindings = await astRig("tax-body-only").run();
+    expect(noFindings.result.pipeline?.stages).toEqual([
+      { id: "fetch", status: "done", ms: 0 },
+      { id: "ast", status: "done", ms: 0 },
+      { id: "cost", status: "skipped", ms: 0, detail: "no CDK or Terraform files changed" },
+      { id: "bedrock", status: "skipped", ms: 0, detail: "no high or critical findings" },
+    ]);
+    const onlyTerraform = await costRig("tf-nat-count").run();
+    expect(onlyTerraform.result.pipeline?.stages[1]).toEqual({ id: "ast", status: "skipped", ms: 0, detail: "no TypeScript files changed" });
+  });
+
+  it("marks Bedrock skipped when too little of the budget is left", async () => {
+    const { run } = timed("cdk-nat-three-azs", { downloadSources: 16_000 });
+    expect((await run()).result.pipeline?.stages[3]).toEqual({ id: "bedrock", status: "skipped", ms: 0, detail: "not enough time left in the scan budget" });
+  });
+
+  it("returns the stored record unchanged for a cache hit", async () => {
+    const t = costRig("cdk-nat-three-azs");
+    const first = await t.run();
+    const second = await t.run();
+    expect(second.cached).toBe(true);
+    expect(second.result.pipeline).toEqual(first.result.pipeline);
+  });
+});
+
 describe("runScan: determinism (Constraint C4)", () => {
   const same = (a: ScanResult, b: ScanResult) => {
     expect(b.findings).toEqual(a.findings);

@@ -14,6 +14,7 @@ import {
   memberName,
   objectOf,
   read,
+  resourceLabel,
   walkObject,
   type IacCall,
   type IacField,
@@ -52,6 +53,8 @@ export interface SecurityHit {
   /** Tells apart two hits of one rule inside one resource. */
   readonly discriminator: string;
   readonly swap?: Swap;
+  /** The resource the hit is in. Absent for a CDK method call, whose receiver is not known. */
+  readonly resource?: string;
 }
 
 const SENSITIVE_PORTS = [22, 3389] as const;
@@ -384,11 +387,12 @@ function unencryptedStorage(resource: IacResource): SecurityHit[] {
 export function detectSecurity(resources: readonly IacResource[], calls: readonly IacCall[]): SecurityHit[] {
   const hits: SecurityHit[] = [...cdkIngress(calls)];
   for (const resource of resources) {
-    if (resource.language === "cdk") {
-      hits.push(...cdkS3(resource), ...cdkIam(resource), ...publicDatabase(resource), ...unencryptedStorage(resource));
-    } else {
-      hits.push(...terraformIngress(resource), ...terraformS3(resource), ...terraformIam(resource), ...publicDatabase(resource), ...unencryptedStorage(resource));
-    }
+    const own =
+      resource.language === "cdk"
+        ? [...cdkS3(resource), ...cdkIam(resource), ...publicDatabase(resource), ...unencryptedStorage(resource)]
+        : [...terraformIngress(resource), ...terraformS3(resource), ...terraformIam(resource), ...publicDatabase(resource), ...unencryptedStorage(resource)];
+    const label = resourceLabel(resource);
+    hits.push(...own.map((hit) => ({ ...hit, resource: label })));
   }
   return hits.sort((a, b) => a.startLine - b.startLine || compareStrings(a.ruleId, b.ruleId) || compareStrings(a.discriminator, b.discriminator));
 }

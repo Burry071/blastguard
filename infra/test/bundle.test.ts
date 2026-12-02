@@ -186,8 +186,8 @@ describe("the bundles run (Task 13.1)", () => {
     });
     expect(result.candidates.map((c) => [c.ruleId, c.file, c.line, c.severity])).toEqual([["AST_MISSING_EXPORT", "src/invoice.ts", 1, "CRITICAL"]]);
     expect(result.blastRadius.impacted).toEqual([
-      { file: "src/invoice.ts", depth: 1, via: "src/money.ts" },
-      { file: "src/report.ts", depth: 2, via: "src/invoice.ts" },
+      { file: "src/invoice.ts", depth: 1, via: "src/money.ts", line: 1 },
+      { file: "src/report.ts", depth: 2, via: "src/invoice.ts", line: 1 },
     ]);
   });
 

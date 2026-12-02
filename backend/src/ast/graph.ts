@@ -61,6 +61,8 @@ export interface ImpactedFile {
   readonly depth: number;
   /** The file one hop closer to a changed file: the smallest path among its imports at depth - 1. */
   readonly via: string;
+  /** The line in `file` that first imports `via`. */
+  readonly line: number;
 }
 
 /**
@@ -89,13 +91,16 @@ export function blastRadius(graph: ImportGraph, changed: ReadonlySet<string>): I
   for (const [file, depth] of depthOf) {
     if (depth === 0) continue;
     let via: string | undefined;
+    let line = 0;
+    // Edges are in source order, so the first edge to the chosen target is its first import line.
     for (const edge of graph.forward.get(file) ?? []) {
       if (depthOf.get(edge.target) === depth - 1 && (via === undefined || compareStrings(edge.target, via) < 0)) {
         via = edge.target;
+        line = edge.line;
       }
     }
     // Every impacted file was reached through a reverse edge, so `via` always exists.
-    if (via !== undefined) impacted.push({ file, depth, via });
+    if (via !== undefined) impacted.push({ file, depth, via, line });
   }
   return impacted.sort((a, b) => compareNumbers(a.depth, b.depth) || compareStrings(a.file, b.file));
 }
@@ -109,7 +114,7 @@ export function toBlastRadius(
   return {
     changedFiles: sorted.slice(0, LIMITS.maxChangedFilesListed),
     totalChangedFiles: sorted.length,
-    impacted: impacted.slice(0, LIMITS.maxImpactedFilesListed).map(({ file, depth, via }) => ({ file, depth, via })),
+    impacted: impacted.slice(0, LIMITS.maxImpactedFilesListed).map(({ file, depth, via, line }) => ({ file, depth, via, line })),
     totalImpacted: impacted.length,
   };
 }

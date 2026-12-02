@@ -1,28 +1,26 @@
 @import "tailwindcss";
 
-/* Design tokens from .kiro/steering/ui-system.md. The default palette is
-   disabled so only these semantic colors exist as utilities. */
+/* Design tokens from .kiro/steering/ui-system.md. The default palette is disabled so only these semantic
+   colors exist as utilities. */
 @theme {
   --color-*: initial;
-
   --color-canvas: #09090b;
   --color-surface: #111113;
   --color-elevated: #18181b;
   --color-hairline: rgba(255, 255, 255, 0.08);
-
   --color-fg: #fafafa;
   --color-fg-muted: #a1a1aa;
   --color-fg-subtle: #71717a;
-
   --color-critical: #ef4444;
   --color-warning: #f59e0b;
   --color-safe: #10b981;
-
   --color-primary: #fafafa;
   --color-primary-fg: #09090b;
 
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Self-hosted static faces (Fontsource): Inter 400/500/600 and JetBrains Mono 400/500. main.tsx waits for
+     them before the first render, so the system fallbacks below are never what a reader sees. */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
@@ -37,6 +35,29 @@
     background-color: var(--color-canvas);
     color: var(--color-fg);
     font-family: var(--font-sans);
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* One focus ring for every interactive element, keyboard only. */
+  :focus-visible {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+    }
   }
 }

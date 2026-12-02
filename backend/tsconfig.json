@@ -13,7 +13,8 @@
   },
   "include": [
     "src",
-    "test"
+    "test",
+    "scripts"
   ],
   "exclude": [
     "test/fixtures"

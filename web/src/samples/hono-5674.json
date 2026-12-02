@@ -1,0 +1,902 @@
+{
+  "scanId": "6d02b5bf-be1b-47a0-937d-aca04d277385",
+  "createdAt": "2026-12-02T19:43:11.787Z",
+  "source": "api",
+  "rulesetVersion": 2,
+  "pr": {
+    "owner": "honojs",
+    "repo": "hono",
+    "number": 5674,
+    "url": "https://github.com/honojs/hono/pull/5674",
+    "title": "revert: \"feat!: add routable error and not-found middleware (#5541)\"",
+    "author": "yusukebe",
+    "headSha": "419a1a9e572d0d7d55224e87db70f06d4595d46f",
+    "baseSha": "7a34a89aae768c57a7b36bece605e498354a8b7d"
+  },
+  "kpis": {
+    "blastRadiusFiles": 145,
+    "estMonthlyDeltaUsd": 0,
+    "criticalRisks": 0,
+    "noiseFiltered": 4
+  },
+  "blastRadius": {
+    "changedFiles": [
+      {
+        "path": "adapters/vercel/src/handler.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/client/client.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/compose.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/compose.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/context.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/context.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/context/constants.ts",
+        "status": "removed"
+      },
+      {
+        "path": "src/helper/dev/index.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/helper/dev/index.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/helper/factory/define-handler.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/hono-base.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/hono.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/jsx/index.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/middleware/combine/index.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/middleware/jwk/index.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/middleware/jwt/index.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/middleware/language/index.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/middleware/method-not-allowed/index.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/middleware/method-not-allowed/index.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/middleware/mount/index.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/preset/quick.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/types.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/types.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/validator/validator.test.ts",
+        "status": "modified"
+      }
+    ],
+    "totalChangedFiles": 24,
+    "impacted": [
+      {
+        "file": "runtime-tests/bun/index.test.tsx",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 3
+      },
+      {
+        "file": "runtime-tests/deno/hono.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 2
+      },
+      {
+        "file": "runtime-tests/node/index.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/client/client.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 2
+      },
+      {
+        "file": "src/client/types.ts",
+        "depth": 1,
+        "via": "src/hono-base.ts",
+        "line": 2
+      },
+      {
+        "file": "src/helper/accepts/accepts.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/adapter/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/helper/conninfo/types.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/cookie/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/helper/factory/define-handler.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/factory/index.test.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 6
+      },
+      {
+        "file": "src/helper/factory/index.ts",
+        "depth": 1,
+        "via": "src/hono-base.ts",
+        "line": 8
+      },
+      {
+        "file": "src/helper/route/index.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 2
+      },
+      {
+        "file": "src/helper/route/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/ssg/middleware.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/ssg/ssg.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 3
+      },
+      {
+        "file": "src/helper/ssg/utils.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 3
+      },
+      {
+        "file": "src/helper/streaming/sse.test.tsx",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 3
+      },
+      {
+        "file": "src/helper/streaming/sse.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/streaming/stream.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 2
+      },
+      {
+        "file": "src/helper/streaming/stream.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/streaming/text.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 2
+      },
+      {
+        "file": "src/helper/streaming/text.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/testing/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 9
+      },
+      {
+        "file": "src/helper/websocket/index.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 3
+      },
+      {
+        "file": "src/helper/websocket/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 7
+      },
+      {
+        "file": "src/hono.ts",
+        "depth": 1,
+        "via": "src/hono-base.ts",
+        "line": 1
+      },
+      {
+        "file": "src/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 39
+      },
+      {
+        "file": "src/middleware/basic-auth/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/bearer-auth/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/body-limit/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/cache/index.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 3
+      },
+      {
+        "file": "src/middleware/cache/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/combine/index.ts",
+        "depth": 1,
+        "via": "src/compose.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/compress/index.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/context-storage/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 7
+      },
+      {
+        "file": "src/middleware/cors/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/csrf/index.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "src/middleware/csrf/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/etag/index.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/ip-restriction/index.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 3
+      },
+      {
+        "file": "src/middleware/jsx-renderer/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 7
+      },
+      {
+        "file": "src/middleware/jwk/jwk.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/jwt/jwt.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/language/language.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 5
+      },
+      {
+        "file": "src/middleware/logger/index.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/method-override/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/mount/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/powered-by/index.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 5
+      },
+      {
+        "file": "src/middleware/pretty-json/index.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/request-id/index.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/request-id/request-id.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/secure-headers/secure-headers.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/serve-static/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/timeout/index.test.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 3
+      },
+      {
+        "file": "src/middleware/timeout/index.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/timing/timing.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/trailing-slash/index.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 6
+      },
+      {
+        "file": "src/preset/quick.ts",
+        "depth": 1,
+        "via": "src/hono-base.ts",
+        "line": 6
+      },
+      {
+        "file": "src/preset/tiny.test.ts",
+        "depth": 1,
+        "via": "src/helper/dev/index.ts",
+        "line": 1
+      },
+      {
+        "file": "src/preset/tiny.ts",
+        "depth": 1,
+        "via": "src/hono-base.ts",
+        "line": 6
+      },
+      {
+        "file": "src/request.test.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 3
+      },
+      {
+        "file": "src/request.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 13
+      },
+      {
+        "file": "src/validator/utils.ts",
+        "depth": 1,
+        "via": "src/types.ts",
+        "line": 1
+      },
+      {
+        "file": "src/validator/validator.ts",
+        "depth": 1,
+        "via": "src/context.ts",
+        "line": 1
+      },
+      {
+        "file": "runtime-tests/deno/middleware.test.tsx",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "runtime-tests/deno/stream.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 3
+      },
+      {
+        "file": "runtime-tests/fastly/index.test.ts",
+        "depth": 2,
+        "via": "src/helper/adapter/index.ts",
+        "line": 2
+      },
+      {
+        "file": "runtime-tests/workerd/index.ts",
+        "depth": 2,
+        "via": "src/helper/adapter/index.ts",
+        "line": 1
+      },
+      {
+        "file": "src/client/index.ts",
+        "depth": 2,
+        "via": "src/client/client.ts",
+        "line": 6
+      },
+      {
+        "file": "src/client/types.test.ts",
+        "depth": 2,
+        "via": "src/client/types.ts",
+        "line": 6
+      },
+      {
+        "file": "src/client/utils.test.ts",
+        "depth": 2,
+        "via": "src/client/client.ts",
+        "line": 5
+      },
+      {
+        "file": "src/client/utils.ts",
+        "depth": 2,
+        "via": "src/client/types.ts",
+        "line": 7
+      },
+      {
+        "file": "src/helper/accepts/accepts.test.ts",
+        "depth": 2,
+        "via": "src/helper/accepts/accepts.ts",
+        "line": 4
+      },
+      {
+        "file": "src/helper/accepts/index.ts",
+        "depth": 2,
+        "via": "src/helper/accepts/accepts.ts",
+        "line": 6
+      },
+      {
+        "file": "src/helper/adapter/index.test.ts",
+        "depth": 2,
+        "via": "src/helper/adapter/index.ts",
+        "line": 1
+      },
+      {
+        "file": "src/helper/conninfo/index.ts",
+        "depth": 2,
+        "via": "src/helper/conninfo/types.ts",
+        "line": 6
+      },
+      {
+        "file": "src/helper/cookie/index.test.ts",
+        "depth": 2,
+        "via": "src/helper/cookie/index.ts",
+        "line": 9
+      },
+      {
+        "file": "src/helper/css/index.test.tsx",
+        "depth": 2,
+        "via": "src/index.ts",
+        "line": 2
+      },
+      {
+        "file": "src/helper/proxy/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/helper/ssg/index.ts",
+        "depth": 2,
+        "via": "src/helper/ssg/middleware.ts",
+        "line": 13
+      },
+      {
+        "file": "src/helper/ssg/plugins.test.tsx",
+        "depth": 2,
+        "via": "src/helper/ssg/ssg.ts",
+        "line": 4
+      },
+      {
+        "file": "src/helper/ssg/plugins.ts",
+        "depth": 2,
+        "via": "src/helper/ssg/ssg.ts",
+        "line": 2
+      },
+      {
+        "file": "src/helper/ssg/ssg.test.tsx",
+        "depth": 2,
+        "via": "src/helper/ssg/middleware.ts",
+        "line": 11
+      },
+      {
+        "file": "src/helper/ssg/utils.test.ts",
+        "depth": 2,
+        "via": "src/helper/ssg/utils.ts",
+        "line": 2
+      },
+      {
+        "file": "src/helper/streaming/index.ts",
+        "depth": 2,
+        "via": "src/helper/streaming/sse.ts",
+        "line": 7
+      },
+      {
+        "file": "src/helper/testing/index.test.ts",
+        "depth": 2,
+        "via": "src/helper/testing/index.ts",
+        "line": 1
+      },
+      {
+        "file": "src/jsx/jsx-runtime.test.tsx",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 3
+      },
+      {
+        "file": "src/middleware/basic-auth/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 3
+      },
+      {
+        "file": "src/middleware/bearer-auth/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 3
+      },
+      {
+        "file": "src/middleware/body-limit/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/compress/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 3
+      },
+      {
+        "file": "src/middleware/context-storage/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/cors/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 1
+      },
+      {
+        "file": "src/middleware/etag/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/ip-restriction/index.ts",
+        "depth": 2,
+        "via": "src/index.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/jsx-renderer/index.test.tsx",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 5
+      },
+      {
+        "file": "src/middleware/jwk/index.ts",
+        "depth": 2,
+        "via": "src/middleware/jwk/jwk.ts",
+        "line": 1
+      },
+      {
+        "file": "src/middleware/jwt/index.ts",
+        "depth": 2,
+        "via": "src/index.ts",
+        "line": 5
+      },
+      {
+        "file": "src/middleware/language/index.ts",
+        "depth": 2,
+        "via": "src/index.ts",
+        "line": 10
+      },
+      {
+        "file": "src/middleware/logger/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/method-override/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 1
+      },
+      {
+        "file": "src/middleware/powered-by/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/pretty-json/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/request-id/index.ts",
+        "depth": 2,
+        "via": "src/index.ts",
+        "line": 5
+      },
+      {
+        "file": "src/middleware/secure-headers/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 3
+      },
+      {
+        "file": "src/middleware/secure-headers/index.ts",
+        "depth": 2,
+        "via": "src/index.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/serve-static/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/timing/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/middleware/timing/index.ts",
+        "depth": 2,
+        "via": "src/index.ts",
+        "line": 6
+      },
+      {
+        "file": "src/middleware/trailing-slash/index.test.ts",
+        "depth": 2,
+        "via": "src/hono.ts",
+        "line": 2
+      },
+      {
+        "file": "src/utils/body.ts",
+        "depth": 2,
+        "via": "src/request.ts",
+        "line": 6
+      },
+      {
+        "file": "src/utils/jwt/jws.ts",
+        "depth": 2,
+        "via": "src/helper/adapter/index.ts",
+        "line": 7
+      },
+      {
+        "file": "src/validator/index.ts",
+        "depth": 2,
+        "via": "src/validator/utils.ts",
+        "line": 8
+      },
+      {
+        "file": "src/validator/utils.test.ts",
+        "depth": 2,
+        "via": "src/validator/utils.ts",
+        "line": 2
+      },
+      {
+        "file": "perf-measures/type-check/client.ts",
+        "depth": 3,
+        "via": "src/client/index.ts",
+        "line": 1
+      },
+      {
+        "file": "src/utils/body.test.ts",
+        "depth": 3,
+        "via": "src/utils/body.ts",
+        "line": 1
+      },
+      {
+        "file": "src/utils/ipaddr.ts",
+        "depth": 3,
+        "via": "src/helper/conninfo/index.ts",
+        "line": 6
+      },
+      {
+        "file": "src/utils/jwt/jwt.test.ts",
+        "depth": 3,
+        "via": "src/utils/jwt/jws.ts",
+        "line": 5
+      },
+      {
+        "file": "src/utils/jwt/jwt.ts",
+        "depth": 3,
+        "via": "src/utils/jwt/jws.ts",
+        "line": 10
+      },
+      {
+        "file": "src/utils/jwt/types.ts",
+        "depth": 3,
+        "via": "src/utils/jwt/jws.ts",
+        "line": 156
+      }
+    ],
+    "totalImpacted": 121
+  },
+  "findings": [
+    {
+      "id": "73b8ccf077981f89",
+      "ruleId": "AST_WIDE_BLAST_RADIUS",
+      "category": "blast-radius",
+      "severity": "HIGH",
+      "title": "Context in src/context.ts is imported by 54 files",
+      "file": "src/context.ts",
+      "line": 333,
+      "evidence": "export class Context<",
+      "fix": {
+        "instruction": "Review and test the 54 direct importers of Context before merging: runtime-tests/bun/index.test.tsx, runtime-tests/deno/hono.test.ts, runtime-tests/node/index.test.ts, src/compose.test.ts, src/compose.ts, and 49 more.",
+        "source": "rule"
+      }
+    }
+  ],
+  "verdict": {
+    "decision": "REVIEW",
+    "summary": "REVIEW: 1 finding (0 critical, 1 high) in blast-radius: 1. Blast radius: 145 files. Est. AWS delta: $0.00/mo. Noise filtered: 4. Top findings: src/context.ts:333 AST_WIDE_BLAST_RADIUS.",
+    "source": "deterministic"
+  },
+  "limits": {
+    "truncated": false
+  },
+  "pipeline": {
+    "stages": [
+      {
+        "id": "fetch",
+        "status": "done",
+        "ms": 3763
+      },
+      {
+        "id": "ast",
+        "status": "done",
+        "ms": 852
+      },
+      {
+        "id": "cost",
+        "status": "skipped",
+        "ms": 1,
+        "detail": "no CDK or Terraform files changed"
+      },
+      {
+        "id": "bedrock",
+        "status": "skipped",
+        "ms": 0,
+        "detail": "not called for recorded samples"
+      }
+    ]
+  }
+}

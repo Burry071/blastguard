@@ -86,6 +86,19 @@ export interface IacExtraction {
 
 export const EMPTY_EXTRACTION: IacExtraction = { resources: [], calls: [], ok: true };
 
+const RESOURCE_LABEL_MAX = 160;
+
+/**
+ * How a finding names its resource, in the form each language writes it: a Terraform address
+ * (`aws_nat_gateway.main`) or a CDK construct with its ID (`ec2.Vpc "Network"`). The kind alone when the ID
+ * is not a literal.
+ */
+export function resourceLabel(resource: IacResource): string {
+  const label =
+    resource.id === undefined ? resource.kind : resource.language === "terraform" ? `${resource.kind}.${resource.id}` : `${resource.kind} "${resource.id}"`;
+  return label.length <= RESOURCE_LABEL_MAX ? label : `${label.slice(0, RESOURCE_LABEL_MAX - 3)}...`;
+}
+
 // ---- Reading properties ----------------------------------------------------------------------
 
 /** Outcome of reading one property: present, known to be absent, or not knowable. */

@@ -14,7 +14,7 @@ import { extractCdk } from "./cdk.js";
 import { estimateCost } from "./estimate.js";
 import { detectSecurity, type SecurityHit } from "./security.js";
 import { extractTerraform } from "./terraform.js";
-import { EMPTY_EXTRACTION, type IacExtraction, type IacResource } from "./values.js";
+import { EMPTY_EXTRACTION, resourceLabel, type IacExtraction, type IacResource } from "./values.js";
 
 /** Severity thresholds on the per-resource monthly delta (design: "Severity by delta"). */
 export const CRITICAL_DELTA_USD = 100;
@@ -113,6 +113,7 @@ function securityCandidates(file: ChangedIacFile, head: IacExtraction, headText:
       line,
       ...evidenceAt(headText, starts, line),
       fix: { instruction: truncate(hit.fix, 500), ...(replacement === undefined ? {} : { replacement }), source: "rule" },
+      ...(hit.resource === undefined ? {} : { resource: hit.resource }),
     });
   }
   return found;
@@ -185,6 +186,7 @@ function costAnalysis(
       ...evidenceAt(headText, starts, line),
       fix: { instruction: truncate(headEstimate.advice, 500), source: "rule" },
       monthlyUsdDelta: delta,
+      resource: resourceLabel(headResource),
     });
   }
   return { candidates, deltas };

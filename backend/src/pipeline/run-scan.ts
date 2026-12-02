@@ -8,7 +8,7 @@
 import { analyzeAst } from "../ast/index.js";
 import { isTypeScriptSource } from "../ast/resolve.js";
 import { compareStrings } from "../compare.js";
-import { RULESET_VERSION, type CandidateFinding, type Kpis, type ScanResult } from "../contracts.js";
+import { RULESET_VERSION, type CandidateFinding, type Kpis, type PipelineStage, type ScanResult } from "../contracts.js";
 import { analyzeCost, type ChangedIacFile } from "../cost/index.js";
 import { importsCdk } from "../cost/cdk.js";
 import { isIacPath } from "../cost/rules.js";
@@ -129,9 +129,11 @@ export async function runScan(input: RunScanInput, deps: RunScanDeps): Promise<R
 
   // 5. The deterministic engines.
   const analysis = await stage("analysis", () => {
+    const astStarted = deps.now();
     const ast = analyzeAst({ files: sources.files, changes: listing.files });
+    const costStarted = deps.now();
     const cost = analyzeCost({ changedIacFiles: iac });
-    return { ast, cost };
+    return { ast, cost, astMs: costStarted - astStarted, costMs: deps.now() - costStarted };
   });
 
   // 6. The confidence gate, KPIs, and the deterministic verdict.
@@ -151,16 +153,35 @@ export async function runScan(input: RunScanInput, deps: RunScanDeps): Promise<R
   checkBudget();
   let bedrock: RunScanOutput["bedrock"];
   let synthesis;
+  let bedrockStage: PipelineStage;
   if (gate.findings.length === 0) {
     synthesis = deterministicSynthesis(kpis, gate.findings);
     bedrock = "not_needed";
+    bedrockStage = { id: "bedrock", status: "skipped", ms: 0, detail: "no high or critical findings" };
   } else if (deadline - deps.now() < BEDROCK_HEADROOM_MS) {
     synthesis = deterministicSynthesis(kpis, gate.findings);
     bedrock = "skipped";
+    bedrockStage = { id: "bedrock", status: "skipped", ms: 0, detail: "not enough time left in the scan budget" };
   } else {
     synthesis = await stage("bedrock", () => synthesize({ summarizer: deps.summarizer, pr, kpis, findings: gate.findings }));
     bedrock = synthesis.failure;
+    const ms = timings["bedrock"] ?? 0;
+    bedrockStage = synthesis.failure === undefined ? { id: "bedrock", status: "done", ms } : { id: "bedrock", status: "fallback", ms, detail: synthesis.failure };
   }
+
+  // What each step of the pipeline did and how long it took, for the dashboard's stepper. Fetching covers the
+  // pull request, the cache check, the file list, the archive, and the base versions of infrastructure files.
+  const fetchMs = ["pull", "cache", "files", "sources", "base"].reduce((sum, name) => sum + (timings[name] ?? 0), 0);
+  const stages: PipelineStage[] = [
+    { id: "fetch", status: "done", ms: fetchMs },
+    blast.totalChangedFiles === 0
+      ? { id: "ast", status: "skipped", ms: analysis.astMs, detail: "no TypeScript files changed" }
+      : { id: "ast", status: "done", ms: analysis.astMs },
+    iac.length === 0
+      ? { id: "cost", status: "skipped", ms: analysis.costMs, detail: "no CDK or Terraform files changed" }
+      : { id: "cost", status: "done", ms: analysis.costMs },
+    bedrockStage,
+  ];
 
   // 8. Assemble and store. `put` fits the result to the size budget and returns what is stored, which may be
   //    an earlier scan of this commit if another worker finished first.
@@ -175,6 +196,7 @@ export async function runScan(input: RunScanInput, deps: RunScanDeps): Promise<R
     findings: synthesis.findings,
     verdict: synthesis.verdict,
     limits: { truncated: reasons.length > 0, ...(describeReasons(reasons) === undefined ? {} : { reason: describeReasons(reasons) as string }) },
+    pipeline: { stages },
   };
   const result = await stage("store", () => deps.store.put(scan, visibility));
   return { result, cached: false, ...(bedrock === undefined ? {} : { bedrock }), timings };

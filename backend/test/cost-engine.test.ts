@@ -329,6 +329,46 @@ describe("cost engine on real PR diffs: Terraform", () => {
   });
 });
 
+describe("resource names on findings", () => {
+  it("names a CDK construct with its ID, and a Terraform resource by its address", () => {
+    expect(run("cdk-nat-three-azs").result.candidates.map((c) => c.resource)).toEqual(['ec2.Vpc "Network"']);
+    expect(run("tf-nat-count").result.candidates.map((c) => c.resource)).toEqual(["aws_nat_gateway.main"]);
+    const tf = run("tf-new-expensive-resources").result.candidates.map((c) => c.resource);
+    expect(tf).toEqual(["aws_instance.batch", "aws_db_instance.warehouse", "aws_dynamodb_table.events", "aws_rds_cluster_instance.analytics", "aws_eks_cluster.apps", "aws_lb.internal"]);
+  });
+
+  it("names the resource of every security finding that sits in one, and none for a CDK method call", () => {
+    const tf = run("tf-security-new-risks").result.candidates.filter((c) => c.category === "security");
+    expect(tf.map((c) => [c.ruleId, c.resource])).toEqual([
+      ["SEC_S3_PUBLIC_ACCESS", "aws_s3_bucket.uploads"],
+      ["SEC_S3_PUBLIC_ACCESS", "aws_s3_bucket_public_access_block.uploads"],
+      ["SEC_OPEN_INGRESS", "aws_security_group.rdp"],
+      ["SEC_OPEN_INGRESS", "aws_security_group_rule.all_in"],
+      ["SEC_IAM_WILDCARD", "aws_iam_policy.god"],
+      ["SEC_IAM_WILDCARD", "data.aws_iam_policy_document.wide"],
+      ["SEC_PUBLIC_DATABASE", "aws_db_instance.scratch"],
+      ["SEC_UNENCRYPTED_STORAGE", "aws_db_instance.scratch"],
+      ["SEC_UNENCRYPTED_STORAGE", "aws_ebs_volume.scratch"],
+    ]);
+    const cdk = run("cdk-security-new-risks").result.candidates.filter((c) => c.category === "security");
+    // rdp.addIngressRule(...) is a method call on a variable: the security group it belongs to is not known.
+    expect(cdk.map((c) => [c.ruleId, c.resource])).toEqual([
+      ["SEC_S3_PUBLIC_ACCESS", 's3.Bucket "Uploads"'],
+      ["SEC_S3_PUBLIC_ACCESS", 's3.Bucket "Exports"'],
+      ["SEC_OPEN_INGRESS", undefined],
+      ["SEC_IAM_WILDCARD", "iam.PolicyStatement"],
+      ["SEC_PUBLIC_DATABASE", 'rds.DatabaseInstance "Scratch"'],
+      ["SEC_UNENCRYPTED_STORAGE", 'rds.DatabaseInstance "Scratch"'],
+    ]);
+  });
+
+  it("names the resource of every cost finding, in every scenario", () => {
+    for (const name of SCENARIOS) {
+      for (const c of run(name).result.candidates.filter((x) => x.category === "cost")) expect(c.resource, `${name} ${c.ruleId}`).toMatch(/^(aws_|data\.|[a-z0-9]+\.[A-Z])/);
+    }
+  });
+});
+
 describe("every cost scenario", () => {
   it("covers every rule with at least one positive scenario in each language", () => {
     const cdk = new Set<string>();

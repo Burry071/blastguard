@@ -91,6 +91,14 @@ describe("POST /api/analyze-pr", () => {
       expect((await rig().handler(analyzeEvent(body, { isBase64Encoded: true }))).statusCode).toBe(200);
     });
 
+    it("says whether the result came from the cache, in the x-blastguard-cache header", async () => {
+      const t = rig();
+      expect((await t.handler(analyzeEvent({ prUrl: PR_URL }))).headers).toMatchObject({ "x-blastguard-cache": "miss" });
+      expect((await t.handler(analyzeEvent({ prUrl: PR_URL }))).headers).toMatchObject({ "x-blastguard-cache": "hit" });
+      const failed = await t.handler(analyzeEvent({ prUrl: "https://gitlab.com/a/b/pull/1" }));
+      expect(failed.headers?.["x-blastguard-cache"]).toBeUndefined(); // only a scan result carries it
+    });
+
     it("answers a repeat request for the same commit from the stored scan, without analyzing again", async () => {
       const t = rig();
       const first = bodyOf((await t.handler(analyzeEvent({ prUrl: PR_URL }))) as { body?: string });

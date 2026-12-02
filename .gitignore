@@ -16,6 +16,9 @@ cdk.out/
 # Logs and test output
 *.log
 coverage/
+# design-taste-frontend gate state, Chrome profiles, and screenshots
+.taste-skill/
+shots/
 
 # OS files
 .DS_Store
