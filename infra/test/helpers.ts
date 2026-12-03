@@ -23,8 +23,8 @@ export const REGION = "us-east-1";
  * CDK's own `aws:cdk:bundling-stacks` context lists the stacks to bundle, and an empty list bundles none.
  * The real bundles are built and run by bundle.test.ts and by `cdk synth`.
  */
-export function buildStack(webDist: string, props: BlastGuardStackProps = {}): { stack: BlastGuardStack; template: Template } {
-  const app = new App({ context: { "aws:cdk:bundling-stacks": [], "@aws-cdk/core:enablePartitionLiterals": true } });
+export function buildStack(webDist: string, props: BlastGuardStackProps = {}, context: Record<string, unknown> = {}): { stack: BlastGuardStack; template: Template } {
+  const app = new App({ context: { "aws:cdk:bundling-stacks": [], "@aws-cdk/core:enablePartitionLiterals": true, ...context } });
   const stack = new BlastGuardStack(app, "BlastGuard", { env: { account: ACCOUNT, region: REGION }, webDistPath: webDist, ...props });
   return { stack, template: Template.fromStack(stack) };
 }

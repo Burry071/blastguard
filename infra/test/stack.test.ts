@@ -8,6 +8,8 @@ const CACHING_OPTIMIZED = "658327ea-f89d-4fab-a63d-7e88639e58f6";
 const CACHING_DISABLED = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
 const ALL_VIEWER_EXCEPT_HOST_HEADER = "b689b0a8-53d0-40ab-baf2-68738e2966ac";
 const SECURITY_HEADERS = "67f7725c-6f97-4210-82d7-5512b31e9d03";
+/** The `$default` stage's URL: no stage prefix, so the routes sit right under it at /api/. */
+const API_URL = /^\{"Fn::Join":\["",\["https:\/\/",\{"Ref":"Api\w+"\},"\.execute-api\.us-east-1\.",\{"Ref":"AWS::URLSuffix"\},"\/"\]\]\}$/;
 
 let dist: ReturnType<typeof fakeWebDist>;
 let template: Template;
@@ -318,12 +320,77 @@ describe("web hosting (Task 13.4)", () => {
     }
   });
 
-  it("outputs the dashboard URL, the webhook URL, and the table name", () => {
+  it("outputs the dashboard URL, the API URL, the webhook URL, and the table name", () => {
     const outputs = template.toJSON()["Outputs"] as Record<string, { Value: unknown }>;
-    expect(Object.keys(outputs).sort()).toEqual(["DashboardUrl", "TableName", "WebhookUrl"]);
+    expect(Object.keys(outputs).sort()).toEqual(["ApiUrl", "DashboardUrl", "TableName", "WebhookUrl"]);
+    expect(JSON.stringify(outputs["ApiUrl"]?.Value)).toMatch(API_URL);
     expect(JSON.stringify(outputs["DashboardUrl"]?.Value)).toMatch(/^\{"Fn::Join":\["",\["https:\/\/",\{"Fn::GetAtt":\["Distribution\w+","DomainName"\]\}\]\]\}$/);
     expect(JSON.stringify(outputs["WebhookUrl"]?.Value)).toMatch(/\/api\/webhook"\]\]\}$/);
     expect(outputs["TableName"]?.Value).toEqual({ Ref: expect.stringMatching(/^Scans/) });
+  });
+});
+
+describe("without CloudFront (-c skipCloudFront=true)", () => {
+  // CDK passes `-c key=value` as a string, so the flag is the string "true".
+  let bare: Template;
+  beforeAll(() => {
+    bare = buildStack(dist.path, {}, { skipCloudFront: "true" }).template;
+  });
+
+  it("creates no CloudFront resource, bucket deployment, or dashboard URL parameter", () => {
+    const types = Object.values(bare.toJSON()["Resources"] as Resources).map((r) => r.Type);
+    expect(types.filter((type) => type.startsWith("AWS::CloudFront::"))).toEqual([]);
+    bare.resourceCountIs("Custom::CDKBucketDeployment", 0);
+    bare.resourceCountIs("AWS::SSM::Parameter", 0);
+  });
+
+  it("keeps the API, its three routes and throttling, the four functions, and the table", () => {
+    bare.resourceCountIs("AWS::ApiGatewayV2::Api", 1);
+    bare.resourceCountIs("AWS::ApiGatewayV2::Route", 3);
+    bare.hasResourceProperties("AWS::ApiGatewayV2::Stage", { StageName: "$default", DefaultRouteSettings: { ThrottlingRateLimit: API_THROTTLE.rateLimit, ThrottlingBurstLimit: API_THROTTLE.burstLimit } });
+    expect(Object.keys(blastGuardFunctions(bare))).toHaveLength(4);
+    bare.resourceCountIs("AWS::DynamoDB::Table", 1);
+  });
+
+  it("grants the same permissions as the full stack", () => {
+    const full = fns();
+    const without = blastGuardFunctions(bare);
+    for (const name of Object.keys(FUNCTION_DESCRIPTIONS) as Array<keyof typeof FUNCTION_DESCRIPTIONS>) {
+      expect(permissionsOf(bare, without[name]), name).toEqual(permissionsOf(template, full[name]));
+    }
+  });
+
+  it("outputs the API URL and points the webhook URL straight at the API", () => {
+    const outputs = bare.toJSON()["Outputs"] as Record<string, { Value: unknown }>;
+    expect(Object.keys(outputs).sort()).toEqual(["ApiUrl", "TableName", "WebhookUrl"]);
+    expect(JSON.stringify(outputs["ApiUrl"]?.Value)).toMatch(API_URL);
+    expect(JSON.stringify(outputs["WebhookUrl"]?.Value)).toMatch(/^\{"Fn::Join":\["",\["https:\/\/",\{"Ref":"Api\w+"\},"\.execute-api\.us-east-1\.",\{"Ref":"AWS::URLSuffix"\},"\/api\/webhook"\]\]\}$/);
+  });
+
+  it("synthesizes without a built dashboard, which only the bucket deployment reads", () => {
+    expect(() => buildStack(`${dist.path}-not-built`, {}, { skipCloudFront: "true" })).not.toThrow();
+  });
+
+  it("treats any value but the string \"true\" as false", () => {
+    for (const value of ["false", "1", ""]) {
+      buildStack(dist.path, {}, { skipCloudFront: value }).template.resourceCountIs("AWS::CloudFront::Distribution", 1);
+    }
+  });
+});
+
+describe("memory cap (-c maxMemoryMb=512, for a new account's Lambda limit)", () => {
+  const memories = (t: Template) => Object.fromEntries(Object.entries(blastGuardFunctions(t)).map(([name, fn]) => [name, fn.properties["MemorySize"]]));
+
+  it("caps the two scanning functions and leaves the smaller ones at their size", () => {
+    expect(memories(buildStack(dist.path, {}, { maxMemoryMb: "512" }).template)).toEqual({ analyze: 512, history: 256, webhook: 256, worker: 512 });
+  });
+
+  it("changes nothing when unset", () => {
+    expect(memories(template)).toEqual({ analyze: 1769, history: 256, webhook: 256, worker: 1769 });
+  });
+
+  it.each(["abc", "64", "512.5", "20000"])("refuses %s", (value) => {
+    expect(() => buildStack(dist.path, {}, { maxMemoryMb: value })).toThrowError(/maxMemoryMb must be a whole number of MB from 128 to 10240/);
   });
 });
 

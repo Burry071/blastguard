@@ -83,11 +83,25 @@ export function readContext(get: (key: string) => unknown): Required<Omit<BlastG
 
 export class BlastGuardStack extends Stack {
   readonly table: Table;
-  readonly distributionDomainName: string;
+  /** Undefined when the stack is synthesized with `-c skipCloudFront=true`. */
+  readonly distributionDomainName: string | undefined;
 
   constructor(scope: Construct, id: string, props: BlastGuardStackProps = {}) {
     const { bedrockModelId = DEFAULT_BEDROCK_MODEL_ID, githubTokenParam = DEFAULT_GITHUB_TOKEN_PARAM, webhookSecretParam = DEFAULT_WEBHOOK_SECRET_PARAM, allowedOwners = [], webDistPath, ...stackProps } = props;
     super(scope, id, { description: "BlastGuard: self-hosted PR Blast Radius & Cloud Cost Guard", ...stackProps });
+
+    // `-c skipCloudFront=true` deploys the API, functions, and table without the CloudFront distribution, for an
+    // account that cannot create distributions yet. The dashboard is then served elsewhere and proxies /api/*.
+    const skipCloudFront = this.node.tryGetContext('skipCloudFront') === 'true';
+
+    // `-c maxMemoryMb=512` caps every function's memory, for a new account whose Lambda limit is below the design's
+    // 1769 MB (one full vCPU). Less memory means less CPU, so scans run slower. Unset means the design's sizes.
+    const memoryCap = this.node.tryGetContext("maxMemoryMb");
+    const maxMemoryMb = memoryCap === undefined || memoryCap === "" ? undefined : Number(memoryCap);
+    if (maxMemoryMb !== undefined && (!Number.isInteger(maxMemoryMb) || maxMemoryMb < 128 || maxMemoryMb > 10240)) {
+      throw new Error(`maxMemoryMb must be a whole number of MB from 128 to 10240, such as 512. Got "${String(memoryCap)}".`);
+    }
+    const memory = (designMb: number): number => (maxMemoryMb === undefined ? designMb : Math.min(designMb, maxMemoryMb));
 
     // Fail before anything is created, with a message that says what to do.
     requireParameterName("githubTokenParam", githubTokenParam);
@@ -99,7 +113,8 @@ export class BlastGuardStack extends Stack {
       if (owner.length > 39 || !GITHUB_OWNER.test(owner)) throw new Error(`allowedOwners must be GitHub user or organization names. Got "${owner}".`);
     }
     const webDist = webDistPath ?? path.join(REPO_ROOT, "web", "dist");
-    if (!existsSync(path.join(webDist, "index.html"))) {
+    // Only the bucket deployment reads web/dist, so a stack without CloudFront does not need it built.
+    if (!skipCloudFront && !existsSync(path.join(webDist, "index.html"))) {
       throw new Error(`The dashboard has not been built: ${path.join(webDist, "index.html")} does not exist. Run "npm run build -w web" and synth again.`);
     }
 
@@ -139,28 +154,28 @@ export class BlastGuardStack extends Stack {
     const analyze = backendFunction(this, "AnalyzePr", {
       entry: HANDLER_FILES.analyzePr,
       description: "BlastGuard: POST /api/analyze-pr",
-      memorySize: 1769,
+      memorySize: memory(1769),
       timeout: Duration.seconds(29),
       environment: { ...common, ALLOWED_OWNERS: owners, SCAN_BUDGET_MS: "25000" },
     });
     const history = backendFunction(this, "History", {
       entry: HANDLER_FILES.history,
       description: "BlastGuard: GET /api/history",
-      memorySize: 256,
+      memorySize: memory(256),
       timeout: Duration.seconds(5),
       environment: { TABLE_NAME: this.table.tableName },
     });
     const worker = backendFunction(this, "CommentWorker", {
       entry: HANDLER_FILES.commentWorker,
       description: "BlastGuard: scans a pull request and comments on it (asynchronous)",
-      memorySize: 1769,
+      memorySize: memory(1769),
       timeout: Duration.seconds(120),
       environment: { ...common, SCAN_BUDGET_MS: "110000" },
     });
     const webhook = backendFunction(this, "Webhook", {
       entry: HANDLER_FILES.webhook,
       description: "BlastGuard: POST /api/webhook",
-      memorySize: 256,
+      memorySize: memory(256),
       timeout: Duration.seconds(10),
       environment: { WEBHOOK_SECRET_PARAM: webhookSecretParam, WORKER_FUNCTION_NAME: worker.function.functionName, ALLOWED_OWNERS: owners },
     });
@@ -193,7 +208,8 @@ export class BlastGuardStack extends Stack {
     // ---- The HTTP API -------------------------------------------------------------------------------------
 
     const api = new HttpApi(this, "Api", { apiName: "blastguard", description: "BlastGuard HTTP API", createDefaultStage: false });
-    new HttpStage(this, "DefaultStage", { httpApi: api, autoDeploy: true, throttle: { ...API_THROTTLE } });
+    // The `$default` stage, so its URL has no stage prefix: https://{api-id}.execute-api.{region}.amazonaws.com/
+    const stage = new HttpStage(this, "DefaultStage", { httpApi: api, autoDeploy: true, throttle: { ...API_THROTTLE } });
     api.addRoutes({ path: "/api/analyze-pr", methods: [HttpMethod.POST], integration: new HttpLambdaIntegration("AnalyzeIntegration", analyze.function) });
     api.addRoutes({ path: "/api/webhook", methods: [HttpMethod.POST], integration: new HttpLambdaIntegration("WebhookIntegration", webhook.function) });
     api.addRoutes({ path: "/api/history", methods: [HttpMethod.GET], integration: new HttpLambdaIntegration("HistoryIntegration", history.function) });
@@ -208,51 +224,60 @@ export class BlastGuardStack extends Stack {
       autoDeleteObjects: true, // the contents are rebuilt from web/dist on every deploy
     });
 
-    const distribution = new Distribution(this, "Distribution", {
-      comment: "BlastGuard dashboard and API",
-      defaultRootObject: "index.html",
-      priceClass: PriceClass.PRICE_CLASS_100,
-      defaultBehavior: {
-        origin: S3BucketOrigin.withOriginAccessControl(bucket),
-        viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        allowedMethods: AllowedMethods.ALLOW_GET_HEAD,
-        cachePolicy: CachePolicy.CACHING_OPTIMIZED,
-        responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
-        compress: true,
-      },
-      additionalBehaviors: {
-        "/api/*": {
-          origin: new HttpOrigin(`${api.apiId}.execute-api.${this.region}.${this.urlSuffix}`),
-          // A webhook is a POST: a redirect from http to https would drop it, so plain http is refused outright.
-          viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
-          allowedMethods: AllowedMethods.ALLOW_ALL,
-          cachePolicy: CachePolicy.CACHING_DISABLED,
-          originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+    // Without CloudFront the webhook goes straight to the API.
+    let webhookUrl = `${stage.url}api/webhook`;
+
+    if (!skipCloudFront) {
+      const distribution = new Distribution(this, "Distribution", {
+        comment: "BlastGuard dashboard and API",
+        defaultRootObject: "index.html",
+        priceClass: PriceClass.PRICE_CLASS_100,
+        defaultBehavior: {
+          origin: S3BucketOrigin.withOriginAccessControl(bucket),
+          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          allowedMethods: AllowedMethods.ALLOW_GET_HEAD,
+          cachePolicy: CachePolicy.CACHING_OPTIMIZED,
+          responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
+          compress: true,
         },
-      },
-      // No custom error responses: they would rewrite the API's own 4xx and 5xx answers.
-    });
-    this.distributionDomainName = distribution.distributionDomainName;
+        additionalBehaviors: {
+          "/api/*": {
+            origin: new HttpOrigin(`${api.apiId}.execute-api.${this.region}.${this.urlSuffix}`),
+            // A webhook is a POST: a redirect from http to https would drop it, so plain http is refused outright.
+            viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
+            allowedMethods: AllowedMethods.ALLOW_ALL,
+            cachePolicy: CachePolicy.CACHING_DISABLED,
+            originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          },
+        },
+        // No custom error responses: they would rewrite the API's own 4xx and 5xx answers.
+      });
+      this.distributionDomainName = distribution.distributionDomainName;
 
-    new BucketDeployment(this, "DashboardFiles", {
-      sources: [Source.asset(webDist)],
-      destinationBucket: bucket,
-      distribution,
-      distributionPaths: ["/*"],
-    });
+      new BucketDeployment(this, "DashboardFiles", {
+        sources: [Source.asset(webDist)],
+        destinationBucket: bucket,
+        distribution,
+        distributionPaths: ["/*"],
+      });
 
-    // The worker reads this at run time. Passing the domain through an environment variable instead would make
-    // the function depend on CloudFront, which depends on the API, which depends on the function.
-    new StringParameter(this, "DashboardUrl", {
-      parameterName: DASHBOARD_URL_PARAM,
-      stringValue: `https://${distribution.distributionDomainName}`,
-      description: "BlastGuard dashboard URL, linked from pull request comments",
-    });
+      // The worker reads this at run time. Passing the domain through an environment variable instead would make
+      // the function depend on CloudFront, which depends on the API, which depends on the function. Without
+      // CloudFront the parameter is not created, and the worker posts its comments without the dashboard link.
+      new StringParameter(this, "DashboardUrl", {
+        parameterName: DASHBOARD_URL_PARAM,
+        stringValue: `https://${distribution.distributionDomainName}`,
+        description: "BlastGuard dashboard URL, linked from pull request comments",
+      });
 
-    // ---- Outputs ------------------------------------------------------------------------------------------
+      new CfnOutput(this, "DashboardUrlOutput", { key: "DashboardUrl", value: `https://${distribution.distributionDomainName}`, description: "Open this to use the dashboard" });
+      webhookUrl = `https://${distribution.distributionDomainName}/api/webhook`;
+    }
 
-    new CfnOutput(this, "DashboardUrlOutput", { key: "DashboardUrl", value: `https://${distribution.distributionDomainName}`, description: "Open this to use the dashboard" });
-    new CfnOutput(this, "WebhookUrlOutput", { key: "WebhookUrl", value: `https://${distribution.distributionDomainName}/api/webhook`, description: "Payload URL for the GitHub webhook (content type application/json)" });
+    // ---- Outputs, with or without CloudFront ------------------------------------------------------------
+
+    new CfnOutput(this, "ApiUrlOutput", { key: "ApiUrl", value: stage.url, description: "API Gateway base URL; the routes are under /api/" });
+    new CfnOutput(this, "WebhookUrlOutput", { key: "WebhookUrl", value: webhookUrl, description: "Payload URL for the GitHub webhook (content type application/json)" });
     new CfnOutput(this, "TableNameOutput", { key: "TableName", value: this.table.tableName, description: "DynamoDB table holding scans" });
   }
 
