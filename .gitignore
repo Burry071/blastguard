@@ -16,6 +16,8 @@ cdk.out/
 # Logs and test output
 *.log
 coverage/
+# Vercel CLI link metadata and pulled env files (web/.vercel/), never committed
+.vercel
 # design-taste-frontend gate state, Chrome profiles, and screenshots
 .taste-skill/
 shots/
